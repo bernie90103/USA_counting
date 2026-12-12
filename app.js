@@ -7,9 +7,10 @@ const CAMPUS_CARD_PAYMENT_METHOD = "學生證";
 const CASH_PAYMENT_METHOD = "現金";
 const TAIWAN_CARD_PAYMENT_METHOD = "台灣信用卡";
 const UNRECORDED_PAYMENT_METHOD = "未記錄";
-const EXPENSE_CATEGORIES = ["房租", "超市", "學餐", "外食", "網購", "3C", "交通", "機票", "住宿", "學費", "醫療", "娛樂", "其他"];
+const EXPENSE_CATEGORIES = ["房租", "超市", "學餐", "外食", "購物", "網購", "3C", "交通", "機票", "住宿", "景點", "學費", "醫療", "娛樂", "其他"];
 const INCOME_CATEGORIES = ["rec center", "學校", "代收代付", "其他收入"];
 const RENT_MERCHANTS = ["Marshall"];
+const MARSHALL_NAME = /\bmarshall\b/;
 const SCHOOL_MEAL_MERCHANTS = [
   "The Commons on the Green",
   "Chick-fil-A",
@@ -45,10 +46,13 @@ const GROCERY_MERCHANTS = [
   "Buc-ee's",
   "Whole Foods",
 ];
-const TRANSPORT_MERCHANTS = ["delta航空", "Uber", "Lyft", "Metro", "BWI 火車"];
+const TRANSPORT_MERCHANTS = ["delta航空", "Uber", "Lyft", "Metro", "BWI 火車", "MARC"];
 const FLIGHT_MERCHANTS = ["Southwest Airlines", "delta航空"];
 const LODGING_MERCHANTS = ["DoubleTree by Hilton"];
-const DINING_MERCHANTS = ["星巴克", "Canes", "珍珠奶茶", "一般外食", "Bonkers' Chinese Burger"];
+const RESTAURANT_MERCHANTS = ["Bonkers' Chinese Burger", "Wok A Holic", "Blue Pearl Buffet & Grill", "Firepan Korean BBQ"];
+const DINING_MERCHANTS = ["星巴克", "Canes", "珍珠奶茶", "一般外食", ...RESTAURANT_MERCHANTS];
+const SHOPPING_MERCHANTS = ["Marshalls", "航空太空博物館商店"];
+const ATTRACTION_MERCHANTS = ["National Archives"];
 const ONLINE_SHOPPING_MERCHANTS = [
   "Amazon",
   "Walmart.com",
@@ -82,11 +86,13 @@ const CATEGORY_MERCHANTS = {
   超市: GROCERY_MERCHANTS,
   學餐: SCHOOL_MEAL_MERCHANTS,
   外食: DINING_MERCHANTS,
+  購物: SHOPPING_MERCHANTS,
   網購: ONLINE_SHOPPING_MERCHANTS,
   "3C": TECH_MERCHANTS,
   交通: TRANSPORT_MERCHANTS,
   機票: FLIGHT_MERCHANTS,
   住宿: LODGING_MERCHANTS,
+  景點: ATTRACTION_MERCHANTS,
   其他: OTHER_MERCHANTS,
   "rec center": REC_CENTER_INCOME_MERCHANTS,
   學校: SCHOOL_INCOME_MERCHANTS,
@@ -478,10 +484,12 @@ function normalizeCategoryAndMerchant(item) {
     (rawCategory === "機票" || !TRANSPORT_MERCHANTS.includes(detectedMerchant)) ? "機票" : "";
   const lodgingCategory = LODGING_MERCHANTS.includes(detectedMerchant) ? "住宿" : "";
   const transportCategory = TRANSPORT_MERCHANTS.includes(detectedMerchant) ? "交通" : "";
-  const diningCategory = detectedMerchant === "星巴克" || detectedMerchant === "Bonkers' Chinese Burger" ? "外食" : "";
+  const diningCategory = detectedMerchant === "星巴克" || RESTAURANT_MERCHANTS.includes(detectedMerchant) ? "外食" : "";
+  const shoppingCategory = SHOPPING_MERCHANTS.includes(detectedMerchant) ? "購物" : "";
+  const attractionCategory = ATTRACTION_MERCHANTS.includes(detectedMerchant) ? "景點" : "";
   const categoryFromMerchant =
-    schoolMealCategory || diningCategory || storeCategory ||
-    techCategory || flightCategory || lodgingCategory || transportCategory;
+    schoolMealCategory || diningCategory || storeCategory || shoppingCategory ||
+    techCategory || flightCategory || lodgingCategory || attractionCategory || transportCategory;
   const category = categoryFromMerchant || normalizeCategory(rawCategory, item.type);
 
   return {
@@ -615,7 +623,7 @@ function inferMerchant(category, note) {
   if (text.includes("starbucks") || text.includes("星巴克")) return "星巴克";
   if (text.includes("canes")) return "Canes";
   if (text.includes("珍珠奶茶") || text.includes("珍奶")) return "珍珠奶茶";
-  if (text.includes("marshall")) return "Marshall";
+  if (MARSHALL_NAME.test(text)) return "Marshall";
   if (text.includes("costco") || text.includes("好市多")) return "好市多";
   if (text.includes("sam's club") || text.includes("sams club")) return "Sam's Club";
   if (text.includes("trader joe")) return "Trader Joe's";
@@ -637,10 +645,14 @@ function inferTravelMerchant(value) {
   }
   if (text.includes("doubletree")) return "DoubleTree by Hilton";
   if (/\bbwi\b/.test(text) && /火車|train/.test(text)) return "BWI 火車";
+  if (/\bmarc\b/.test(text) && /火車|train/.test(text)) return "MARC";
   if (/^metro(?:\s*[(（]pending[)）])?$/.test(text)) return "Metro";
+  if (text.includes("航空太空博物館")) return "航空太空博物館商店";
+  if (text.includes("國家檔案館")) return "National Archives";
   if (text.includes("bonkers") && text.includes("burger")) return "Bonkers' Chinese Burger";
   if (text.includes("whole foods")) return "Whole Foods";
-  return "";
+  const namedMerchants = [...RESTAURANT_MERCHANTS, ...SHOPPING_MERCHANTS, ...ATTRACTION_MERCHANTS];
+  return namedMerchants.find((merchant) => text.includes(merchant.toLowerCase())) || "";
 }
 
 function inferGenericSchoolMeal(item) {
@@ -901,10 +913,10 @@ function updateFormTone() {
     !isIncome &&
     (category === "房租" ||
       category === "3C" ||
-      merchant.includes("marshall") ||
+      MARSHALL_NAME.test(merchant) ||
       merchant.includes("apple store") ||
       merchant.includes("delta") ||
-      merchant.includes("航空") ||
+      /航空(?!太空)/.test(merchant) ||
       note.includes("fly ticket") ||
       note.includes("機票") ||
       note.includes("flight"));
@@ -919,15 +931,15 @@ function isMarshallExpense(item) {
   const note = (item.note || "").toLowerCase();
   const category = item.category || "";
   return (
-    merchant.includes("marshall") ||
+    MARSHALL_NAME.test(merchant) ||
     category === "房租" ||
-    note.includes("marshall") ||
+    MARSHALL_NAME.test(note) ||
     merchant.includes("apple store") ||
     category === "3C" ||
     note.includes("mac air") ||
     note.includes("macbook") ||
     merchant.includes("delta") ||
-    merchant.includes("航空") ||
+    /航空(?!太空)/.test(merchant) ||
     note.includes("fly ticket") ||
     note.includes("機票") ||
     note.includes("flight")
@@ -953,11 +965,11 @@ function renderBars(container, totals, emptyMessage) {
     const labelLower = label.toLowerCase();
     const isMarshall =
       label === "房租" ||
-      labelLower.includes("marshall") ||
+      MARSHALL_NAME.test(labelLower) ||
       label === "3C" ||
       labelLower.includes("apple store") ||
       labelLower.includes("delta") ||
-      labelLower.includes("航空") ||
+      /航空(?!太空)/.test(labelLower) ||
       labelLower.includes("機票") ||
       labelLower.includes("flight");
     if (isMarshall && rowEl) {

@@ -105,6 +105,20 @@ test("travel categories and unrecorded payments survive normalization and render
   w.eval(`renderPaymentSummary(${JSON.stringify(records)})`);
   assert.equal(document.querySelector("#unrecordedPaymentTotal").textContent, "$103.00");
   assert.equal(document.querySelector("#cashTotal").textContent, "$44.00");
+
+  const outingMerchants = w.eval(`[
+    { category: "購物", merchant: "Marshalls" },
+    { category: "其他", note: "航空太空博物館紀念品" },
+    { category: "景點", merchant: "National Archives" },
+    { category: "房租", merchant: "Marshall" },
+  ].map(record => {
+    const normalized = normalizeCategoryAndMerchant(record);
+    return [normalized.category, normalized.merchant, isMarshallExpense({ ...normalized, type: "expense" })];
+  })`);
+  assert.deepEqual(Array.from(outingMerchants, (record) => Array.from(record)), [
+    ["購物", "Marshalls", false], ["購物", "航空太空博物館商店", false],
+    ["景點", "National Archives", false], ["房租", "Marshall", true],
+  ]);
   w.close();
 });
 test("real vendor bundles load without a CDN or framework",()=>{

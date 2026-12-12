@@ -3,7 +3,11 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ("index.html", "styles.css", "app.js", "cloud.js", "config.js", "vendor/supabase.js", "vendor/native.js", "vendor/LICENSES.txt")
+FILES = (
+    "index.html", "styles.css", "app.js", "cloud.js", "config.js",
+    "vendor/supabase.js", "vendor/native.js", "vendor/LICENSES.txt",
+    "assets/washington-dc.jpg",
+)
 
 
 def build(destination):

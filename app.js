@@ -1,6 +1,7 @@
 const LIVE_RATE_URL = "https://fxapi.app/api/USD/TWD.json";
 const PRETRIP_FILTER = "pretrip";
 const ALL_MONTHS_FILTER = "all";
+const TRIP_FILTER = "trip";
 let CAMPUS_CARD_DEPOSITS = [];
 let CAMPUS_CARD_STARTING_BALANCE = 0;
 const CAMPUS_CARD_PAYMENT_METHOD = "學生證";
@@ -115,6 +116,7 @@ let formRevision = null;
 let draftId = "";
 
 let pretripExpenses = [];
+let tripRecord = null;
 
 
 const elements = {
@@ -129,7 +131,24 @@ const elements = {
   exchangeRate: document.querySelector("#exchangeRate"),
   refreshRate: document.querySelector("#refreshRate"),
   rateStatus: document.querySelector("#rateStatus"),
+  tripPanel: document.querySelector("#tripPanel"),
+  tripTitle: document.querySelector("#tripTitle"),
+  tripDates: document.querySelector("#tripDates"),
+  tripTotal: document.querySelector("#tripTotal"),
+  tripCount: document.querySelector("#tripCount"),
+  tripPhoto: document.querySelector("#tripPhoto"),
+  tripDays: document.querySelector("#tripDays"),
+  viewTrip: document.querySelector("#viewTrip"),
+  tripEditor: document.querySelector("#tripEditor"),
+  tripEditorLabel: document.querySelector("#tripEditorLabel"),
+  tripForm: document.querySelector("#tripForm"),
+  tripName: document.querySelector("#tripName"),
+  tripStart: document.querySelector("#tripStart"),
+  tripEnd: document.querySelector("#tripEnd"),
+  tripPreview: document.querySelector("#tripPreview"),
+  saveTrip: document.querySelector("#saveTrip"),
   monthFilter: document.querySelector("#monthFilter"),
+  paymentSummaryTitle: document.querySelector("#paymentSummaryTitle"),
   monthlyIncomeLabel: document.querySelector("#monthlyIncomeLabel"),
   monthlyIncome: document.querySelector("#monthlyIncome"),
   monthlyIncomeTwd: document.querySelector("#monthlyIncomeTwd"),
@@ -167,6 +186,7 @@ const elements = {
   sortIconDate: document.querySelector("#sortIconDate"),
   sortIconUsd: document.querySelector("#sortIconUsd"),
   sortIconTwd: document.querySelector("#sortIconTwd"),
+  transactionTitle: document.querySelector("#transactionTitle"),
   transactionRows: document.querySelector("#transactionRows"),
   emptyState: document.querySelector("#emptyState"),
   exportJson: document.querySelector("#exportJson"),
@@ -209,6 +229,21 @@ elements.form.addEventListener("input", () => { formRevision ??= LedgerCloud.rev
 elements.monthFilter.addEventListener("change", (event) => {
   selectedMonth = event.target.value;
   render();
+});
+
+elements.viewTrip.addEventListener("click", () => {
+  if (!tripRecord) return;
+  selectedMonth = TRIP_FILTER;
+  resetTableFilters();
+  render();
+  elements.transactionTitle.focus();
+});
+
+elements.tripForm.addEventListener("input", renderTripPreview);
+elements.tripForm.addEventListener("submit", saveTripSettings);
+elements.tripEditor.addEventListener("toggle", () => {
+  if (elements.tripEditor.open) renderTripPreview();
+  else resetTripForm();
 });
 
 {
@@ -325,6 +360,7 @@ async function init() {
     transactions = snapshot ? normalizeTransactions(snapshot.transactions) : [];
     const settings = snapshot?.settings || {};
     pretripExpenses = settings.pretripExpenses || [];
+    tripRecord = normalizeTrip(settings.trip);
     CAMPUS_CARD_DEPOSITS = settings.deposits || [];
     CAMPUS_CARD_STARTING_BALANCE = CAMPUS_CARD_DEPOSITS.reduce((sum, item) => sum + Number(item.amount), 0);
     elements.exchangeRate.value = settings.exchangeRate || 32.5;
@@ -333,6 +369,8 @@ async function init() {
     document.body.classList.toggle("edit-mode", isEditMode);
     document.body.classList.toggle("view-mode", !isEditMode);
     document.querySelectorAll(".edit-only").forEach((element) => { element.hidden = !isEditMode; });
+    if (!isEditMode) elements.tripEditor.open = false;
+    if (!elements.tripEditor.open) resetTripForm();
     if (!snapshot) {
       resetForm();
       selectedMonth = "";
@@ -387,7 +425,7 @@ async function importCloudFile(event, kind) {
     const total = imported.reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100;
     const payload = { transactions: imported };
     if (!Array.isArray(raw) && raw.settings) payload.settings = raw.settings;
-    if (!confirm(`將取代雲端 ${transactions.length} 筆交易。\n匯入 ${imported.length} 筆，${dates[0]} ～ ${dates.at(-1)}\n金額合計 $${total.toFixed(2)}${payload.settings ? "\n包含行前花費、加值與匯率設定" : "\n保留目前行前花費、加值與匯率設定"}\n請先匯出備份。確定繼續？`)) return;
+    if (!confirm(`將取代雲端 ${transactions.length} 筆交易。\n匯入 ${imported.length} 筆，${dates[0]} ～ ${dates.at(-1)}\n金額合計 $${total.toFixed(2)}${payload.settings ? "\n包含帳本設定，例如行前花費、加值與匯率" : "\n保留目前帳本設定"}\n請先匯出備份。確定繼續？`)) return;
     await LedgerCloud.write("replace", payload, revision);
     resetForm();
     formRevision = null;
@@ -677,16 +715,121 @@ function makeId() {
   return `txn-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+function isTripDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
+function normalizeTrip(value) {
+  const title = typeof value?.title === "string" ? value.title.trim().slice(0, 80) : "";
+  if (!title || !isTripDate(value.start) || !isTripDate(value.end) || value.start > value.end ||
+      !Array.isArray(value.transactionIds)) return null;
+
+  const transactionIds = [...new Set(value.transactionIds.filter((id) => typeof id === "string" && id))];
+  return { title, start: value.start, end: value.end, transactionIds };
+}
+
+function getTripItems() {
+  if (!tripRecord) return [];
+  const ids = new Set(tripRecord.transactionIds);
+  return transactions.filter((item) => item.type === "expense" && ids.has(item.id));
+}
+
+function getTripSelection() {
+  const start = elements.tripStart.value;
+  const end = elements.tripEnd.value;
+  if (!isTripDate(start) || !isTripDate(end) || start > end) return [];
+  return transactions.filter((item) => item.type === "expense" && start <= item.date && item.date <= end);
+}
+
+function resetTripForm() {
+  elements.tripName.value = tripRecord?.title || "";
+  elements.tripStart.value = tripRecord?.start || "";
+  elements.tripEnd.value = tripRecord?.end || "";
+  renderTripPreview();
+}
+
+function renderTripPreview() {
+  const { tripStart, tripEnd, tripPreview, tripName, saveTrip } = elements;
+  const items = getTripSelection();
+  if (!tripStart.value || !tripEnd.value) tripPreview.textContent = "選擇日期，預覽要納入的支出。";
+  else if (tripStart.value > tripEnd.value) tripPreview.textContent = "結束日期必須等於或晚於開始日期。";
+  else if (!items.length) tripPreview.textContent = "這段日期內沒有支出。";
+  else tripPreview.textContent = `將納入 ${items.length} 筆支出，共 US${formatUsd(sumByType(items, "expense"))}。`;
+  saveTrip.disabled = !isEditMode || !tripName.value.trim() || !items.length;
+}
+
+async function saveTripSettings(event) {
+  event.preventDefault();
+  if (!isEditMode || LedgerCloud.busy) return;
+
+  const trip = normalizeTrip({
+    title: elements.tripName.value,
+    start: elements.tripStart.value,
+    end: elements.tripEnd.value,
+    transactionIds: getTripSelection().map((item) => item.id),
+  });
+  if (!trip?.transactionIds.length) return;
+  try {
+    await LedgerCloud.write("settings", { ...LedgerCloud.settings, trip });
+    if (JSON.stringify(tripRecord) === JSON.stringify(trip)) elements.tripEditor.open = false;
+  } catch (error) {
+    elements.tripPreview.textContent = "旅遊紀錄尚未儲存，請確認帳本連線後重試。";
+    LedgerCloud.showError(error);
+  }
+}
+
+function formatTripDates(start, end) {
+  const [year, month, day] = start.split("-").map(Number);
+  const [endYear, endMonth, endDay] = end.split("-").map(Number);
+  const firstDay = `${year} 年 ${month} 月 ${day} 日`;
+  if (start === end) return firstDay;
+  if (year === endYear && month === endMonth) return `${year} 年 ${month} 月 ${day}–${endDay} 日`;
+  return `${firstDay} – ${endYear} 年 ${endMonth} 月 ${endDay} 日`;
+}
+
+function renderTripCard() {
+  const items = getTripItems();
+  elements.tripPanel.hidden = !tripRecord;
+  elements.tripEditorLabel.textContent = tripRecord ? "編輯旅遊紀錄" : "設定旅遊紀錄";
+  elements.tripTitle.textContent = tripRecord?.title || "";
+  elements.tripDates.textContent = tripRecord ? formatTripDates(tripRecord.start, tripRecord.end) : "";
+  elements.tripTotal.textContent = tripRecord ? `US${formatUsd(sumByType(items, "expense"))}` : "";
+  elements.tripCount.textContent = tripRecord ? `${items.length} 筆支出` : "";
+  elements.tripPhoto.hidden = !/華盛頓\s*(?:D\.?\s*C\.?|特區)|Washington[ ,]+D\.?\s*C\.?/i.test(tripRecord?.title || "");
+
+  const days = getExpenseTotals(items, "date");
+  const dailyCards = Object.entries(days).sort().map(([date, amount]) => {
+    const card = document.createElement("div");
+    card.className = "trip-day";
+    const label = document.createElement("time");
+    const [, month, day] = date.split("-").map(Number);
+    label.dateTime = date;
+    label.textContent = `${month}/${day} ${getDayOfWeekInfo(date)?.name || ""}`.trim();
+    const total = document.createElement("strong");
+    total.textContent = `US${formatUsd(amount)}`;
+    card.append(label, total);
+    return card;
+  });
+  elements.tripDays.replaceChildren(...dailyCards);
+  if (elements.tripEditor.open) renderTripPreview();
+}
+
 function render() {
   const months = getAvailableMonths();
+  const showingTrip = selectedMonth === TRIP_FILTER && Boolean(tripRecord);
   if (
     !selectedMonth ||
-    (selectedMonth !== PRETRIP_FILTER && selectedMonth !== ALL_MONTHS_FILTER && !months.includes(selectedMonth))
+    (!showingTrip && selectedMonth !== PRETRIP_FILTER && selectedMonth !== ALL_MONTHS_FILTER && !months.includes(selectedMonth))
   ) {
     selectedMonth = months[0] || new Date().toISOString().slice(0, 7);
   }
 
+  renderTripCard();
   renderMonthOptions(months);
+  elements.transactionTitle.textContent = showingTrip ? tripRecord.title : "收支明細";
+  elements.paymentSummaryTitle.textContent = showingTrip ? "旅程付款方式支出" : "本月付款方式支出";
 
   if (selectedMonth === PRETRIP_FILTER) {
     if (elements.trendSection) elements.trendSection.hidden = true;
@@ -698,8 +841,8 @@ function render() {
     return;
   }
 
-  if (elements.trendSection) elements.trendSection.hidden = false;
-  renderMonthlyTrendChart(transactions);
+  if (elements.trendSection) elements.trendSection.hidden = showingTrip;
+  if (!showingTrip) renderMonthlyTrendChart(transactions);
 
   if (selectedMonth === ALL_MONTHS_FILTER) {
     renderAllTimeStats(transactions);
@@ -710,9 +853,7 @@ function render() {
     return;
   }
 
-  const filtered = transactions
-    .filter((item) => item.date.startsWith(selectedMonth))
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const filtered = getCurrentBaseItems();
 
   renderStats(filtered);
   renderCampusCardSummary(transactions);
@@ -734,6 +875,14 @@ function renderMonthOptions(months) {
   allOption.selected = selectedMonth === ALL_MONTHS_FILTER;
   elements.monthFilter.append(allOption);
 
+  if (tripRecord) {
+    const tripOption = document.createElement("option");
+    tripOption.value = TRIP_FILTER;
+    tripOption.textContent = tripRecord.title;
+    tripOption.selected = selectedMonth === TRIP_FILTER;
+    elements.monthFilter.append(tripOption);
+  }
+
   const list = months.length ? months : [new Date().toISOString().slice(0, 7)];
   for (const month of list) {
     const option = document.createElement("option");
@@ -751,16 +900,19 @@ function renderMonthOptions(months) {
 }
 
 function renderStats(items) {
-  elements.monthlyIncomeLabel.textContent = "本月收入";
-  elements.monthlyExpenseLabel.textContent = "本月支出";
-  elements.monthlyBalanceLabel.textContent = "本月結餘";
+  const trip = selectedMonth === TRIP_FILTER ? tripRecord : null;
+  const period = trip ? "旅程" : "本月";
+  elements.monthlyIncomeLabel.textContent = `${period}收入`;
+  elements.monthlyExpenseLabel.textContent = `${period}支出`;
+  elements.monthlyBalanceLabel.textContent = `${period}結餘`;
   elements.dailyAverageLabel.textContent = "每日平均支出";
-  elements.dailyAverageNote.textContent = "用本月已過天數估算";
+  elements.dailyAverageNote.textContent = trip ? "按旅程天數計算" : "用本月已過天數估算";
 
   const income = sumByType(items, "income");
   const expense = sumByType(items, "expense");
   const balance = income - expense;
-  const average = expense / getElapsedDaysInSelectedMonth();
+  const days = trip ? (Date.parse(trip.end) - Date.parse(trip.start)) / 86400000 + 1 : getElapsedDaysInSelectedMonth();
+  const average = expense / days;
 
   elements.monthlyIncome.textContent = formatUsd(income);
   elements.monthlyIncomeTwd.textContent = formatTwdLine(income);
@@ -1149,6 +1301,7 @@ function getCurrentBaseItems() {
   if (selectedMonth === ALL_MONTHS_FILTER) {
     return [...transactions];
   }
+  if (selectedMonth === TRIP_FILTER) return getTripItems();
   return transactions.filter((item) => item.date.startsWith(selectedMonth));
 }
 
@@ -1212,6 +1365,15 @@ function renderCurrentFilteredRows() {
   renderRows(filtered);
 }
 
+function resetTableFilters() {
+  searchQuery = "";
+  elements.searchFilter.value = "";
+  filterCategory = "";
+  elements.categoryPills.querySelectorAll(".pill-btn").forEach((button) => {
+    button.classList.toggle("active", button.dataset.category === "");
+  });
+}
+
 function setupTableControls() {
   if (elements.searchFilter) {
     elements.searchFilter.addEventListener("input", (e) => {
@@ -1234,15 +1396,7 @@ function setupTableControls() {
 
   if (elements.clearFilters) {
     elements.clearFilters.addEventListener("click", () => {
-      searchQuery = "";
-      elements.searchFilter.value = "";
-      filterCategory = "";
-      if (elements.searchFilter) elements.searchFilter.value = "";
-      if (elements.categoryPills) {
-        elements.categoryPills.querySelectorAll(".pill-btn").forEach((p) => {
-          p.classList.toggle("active", (p.dataset.category || "") === "");
-        });
-      }
+      resetTableFilters();
       renderCurrentFilteredRows();
     });
   }

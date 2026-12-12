@@ -121,6 +121,82 @@ test("travel categories and unrecorded payments survive normalization and render
   ]);
   w.close();
 });
+
+test("a private trip saves selected expenses through the settings RPC and keeps its list scoped", async () => {
+  const w = createWindow();
+  let onAuthChange;
+  let writePayload;
+  const expense = (id, date, amount) => ({ id, date, amount, type: "expense", category: "交通", merchant: "Metro", paymentMethod: "現金" });
+  const state = {
+    id: "test-ledger", revision: 4, role: "owner",
+    settings: { exchangeRate: 32.5, deposits: [], pretripExpenses: [] },
+    transactions: [
+      expense("first", "2026-09-02", 12), expense("last", "2026-09-03", 21),
+      expense("outside", "2026-09-04", 5),
+      { ...expense("income", "2026-09-02", 9), type: "income", category: "學校" },
+    ],
+  };
+  w.LEDGER_CONFIG = { supabaseUrl: "https://example.supabase.co", publishableKey: "sb_publishable_example" };
+  w.LedgerSupabase = { createClient: () => ({
+    auth: {
+      onAuthStateChange: (callback) => { onAuthChange = callback; },
+      getSession: async () => ({ data: { session: { user: { id: "test-owner" } } } }),
+    },
+    rpc: async (name, payload) => {
+      if (name === "ledger_snapshot") return { data: structuredClone(state) };
+      writePayload = structuredClone(payload);
+      state.settings = writePayload.p_payload;
+      state.revision += 1;
+      return { data: state.revision };
+    },
+  }) };
+  w.eval(cloud);
+  w.eval(app);
+  await tick();
+
+  const find = (id) => w.document.getElementById(id);
+  assert.equal(find("tripPanel").hidden, true);
+  find("tripEditor").open = true;
+  find("tripName").value = "華盛頓 DC 消費紀錄";
+  find("tripStart").value = "2026-09-02";
+  find("tripEnd").value = "2026-09-01";
+  find("tripEnd").dispatchEvent(new w.Event("input", { bubbles: true }));
+  assert.equal(find("saveTrip").disabled, true);
+
+  find("tripEnd").value = "2026-09-03";
+  find("tripEnd").dispatchEvent(new w.Event("input", { bubbles: true }));
+  assert.match(find("tripPreview").textContent, /2 筆支出，共 US\$33\.00/);
+  find("saveTrip").click();
+  await tick();
+  assert.equal(writePayload.p_action, "settings");
+  assert.equal(writePayload.p_revision, 4);
+  assert.deepEqual(state.settings.trip.transactionIds, ["first", "last"]);
+  assert.equal(state.settings.exchangeRate, 32.5);
+  assert.equal(find("tripPanel").hidden, false);
+  assert.equal(find("tripPhoto").hidden, false);
+  assert.equal(find("tripDays").children.length, 2);
+
+  find("searchFilter").value = "outside filter";
+  find("searchFilter").dispatchEvent(new w.Event("input"));
+  find("viewTrip").click();
+  assert.equal(find("monthFilter").value, "trip");
+  assert.equal(find("searchFilter").value, "");
+  assert.equal(find("transactionRows").children.length, 2);
+  assert.equal(find("dailyAverage").textContent, "$16.50");
+
+  state.transactions.push(expense("added-later", "2026-09-03", 7));
+  state.role = "viewer";
+  await w.LedgerCloud.refresh();
+  assert.equal(find("tripTotal").textContent, "US$33.00");
+  assert.equal(find("tripEditor").hidden, true);
+  assert.equal(find("transactionRows").children.length, 2);
+  onAuthChange("SIGNED_OUT", null);
+  assert.equal(find("tripPanel").hidden, true);
+  assert.equal(find("tripTitle").textContent, "");
+  assert.equal(find("tripName").value, "");
+  w.close();
+});
+
 test("real vendor bundles load without a CDN or framework",()=>{
   const w=createWindow();
   w.eval(fs.readFileSync("vendor/supabase.js","utf8"));

@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261212-travel" />
+    <link rel="stylesheet" href="./styles.css?v=20261212-trip-card" />
   </head>
   <body class="view-mode">
     <section class="auth-panel panel" id="authGate" aria-labelledby="loginTitle">
@@ -67,6 +67,37 @@
       </header>
 
       <main>
+        <section class="trip-panel" id="tripPanel" aria-labelledby="tripTitle" hidden>
+          <div class="trip-overview">
+            <div class="trip-content">
+              <p class="trip-dates" id="tripDates"></p>
+              <h2 id="tripTitle"></h2>
+              <div class="trip-total">
+                <strong id="tripTotal"></strong>
+                <span id="tripCount"></span>
+              </div>
+              <button class="trip-link" id="viewTrip" type="button">查看旅程明細 <span aria-hidden="true">→</span></button>
+            </div>
+            <figure class="trip-photo" id="tripPhoto" hidden>
+              <img src="./assets/washington-dc.jpg" width="1280" height="853" alt="傍晚的華盛頓紀念碑和倒影池" loading="lazy" />
+              <figcaption>Carol M. Highsmith／Library of Congress</figcaption>
+            </figure>
+          </div>
+          <div class="trip-days" id="tripDays" aria-label="每日旅遊支出"></div>
+        </section>
+        <details class="trip-editor edit-only" id="tripEditor" hidden>
+          <summary id="tripEditorLabel">設定旅遊紀錄</summary>
+          <form id="tripForm">
+            <label>旅程名稱 <input id="tripName" type="text" maxlength="80" required /></label>
+            <div class="split">
+              <label>開始日期 <input id="tripStart" type="date" required /></label>
+              <label>結束日期 <input id="tripEnd" type="date" required /></label>
+            </div>
+            <p id="tripPreview" role="status">選擇日期，預覽要納入的支出。</p>
+            <button class="trip-link" id="saveTrip" type="submit" disabled>儲存旅遊紀錄</button>
+          </form>
+        </details>
+
         <section class="dashboard" id="summary" aria-label="本月摘要">
           <article class="stat-card income">
             <div class="stat-card-header">
@@ -136,8 +167,8 @@
             <small id="campusCardNote">5/11 加值 $500.00</small>
           </article>
         </section>
-        <section class="payment-summary" aria-label="本月付款方式支出">
-          <p class="payment-summary-title">本月付款方式支出</p>
+        <section class="payment-summary" aria-labelledby="paymentSummaryTitle">
+          <p class="payment-summary-title" id="paymentSummaryTitle">本月付款方式支出</p>
           <div class="payment-summary-item debit">
             <span class="payment-name"><span class="channel-dot debit"></span>Chase 金融卡</span>
             <strong id="debitCardTotal">$0</strong>
@@ -287,7 +318,7 @@
           <div class="panel-heading table-heading">
             <div>
               <p class="eyebrow">TRANSACTION LOG</p>
-              <h2>收支明細</h2>
+              <h2 id="transactionTitle" tabindex="-1">收支明細</h2>
             </div>
             <div class="actions edit-only" hidden>
               <button id="exportJson" type="button">匯出 JSON</button>
@@ -387,6 +418,6 @@
     <script src="./vendor/supabase.js"></script>
     <script src="./vendor/native.js"></script>
     <script src="./cloud.js"></script>
-    <script src="./app.js?v=20261212-outings"></script>
+    <script src="./app.js?v=20261212-trip-card"></script>
   </body>
 </html>

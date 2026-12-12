@@ -124,6 +124,9 @@ test("travel categories and unrecorded payments survive normalization and render
 
 test("a private trip saves selected expenses through the settings RPC and keeps its list scoped", async () => {
   const w = createWindow();
+  const style = w.document.createElement("style");
+  style.textContent = fs.readFileSync("styles.css", "utf8");
+  w.document.head.append(style);
   let onAuthChange;
   let writePayload;
   const expense = (id, date, amount) => ({ id, date, amount, type: "expense", category: "交通", merchant: "Metro", paymentMethod: "現金" });
@@ -156,6 +159,7 @@ test("a private trip saves selected expenses through the settings RPC and keeps 
 
   const find = (id) => w.document.getElementById(id);
   assert.equal(find("tripPanel").hidden, true);
+  assert.notEqual(w.getComputedStyle(find("tripEditor")).display, "none");
   find("tripEditor").open = true;
   find("tripName").value = "華盛頓 DC 消費紀錄";
   find("tripStart").value = "2026-09-02";
@@ -189,6 +193,7 @@ test("a private trip saves selected expenses through the settings RPC and keeps 
   await w.LedgerCloud.refresh();
   assert.equal(find("tripTotal").textContent, "US$33.00");
   assert.equal(find("tripEditor").hidden, true);
+  assert.equal(w.getComputedStyle(find("tripEditor")).display, "none");
   assert.equal(find("transactionRows").children.length, 2);
   onAuthChange("SIGNED_OUT", null);
   assert.equal(find("tripPanel").hidden, true);

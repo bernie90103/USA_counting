@@ -903,6 +903,10 @@ form label {
   display: none !important;
 }
 
+.edit-mode .trip-editor.edit-only {
+  display: block !important;
+}
+
 .edit-mode .entry-panel.edit-only {
   display: grid !important;
 }

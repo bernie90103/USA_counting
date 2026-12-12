@@ -745,8 +745,9 @@ function getTripSelection() {
 
 function resetTripForm() {
   elements.tripName.value = tripRecord?.title || "";
-  elements.tripStart.value = tripRecord?.start || "";
-  elements.tripEnd.value = tripRecord?.end || "";
+  const today = isEditMode ? getLocalDateValue() : "";
+  elements.tripStart.value = tripRecord?.start || today;
+  elements.tripEnd.value = tripRecord?.end || today;
   renderTripPreview();
 }
 

@@ -537,7 +537,7 @@ small {
 
 .payment-summary {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
   align-items: stretch;
   margin: -16px 0 34px;
@@ -606,6 +606,7 @@ small {
 .channel-dot.campus-card { background: #7c3aed; }
 .channel-dot.cash { background: #64748b; }
 .channel-dot.taiwan-card { background: var(--pink); }
+.channel-dot.unrecorded { background: var(--subtle); }
 
 .payment-summary-item strong {
   color: var(--ink);

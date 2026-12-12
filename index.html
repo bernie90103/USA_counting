@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261115-cloud-1" />
+    <link rel="stylesheet" href="./styles.css?v=20261212-travel" />
   </head>
   <body class="view-mode">
     <section class="auth-panel panel" id="authGate" aria-labelledby="loginTitle">
@@ -163,6 +163,11 @@
             <strong id="taiwanCardTotal">$0</strong>
             <small id="taiwanCardTwd">約 NT$0</small>
           </div>
+          <div class="payment-summary-item">
+            <span class="payment-name"><span class="channel-dot unrecorded"></span>未記錄</span>
+            <strong id="unrecordedPaymentTotal">$0</strong>
+            <small id="unrecordedPaymentTwd">約 NT$0</small>
+          </div>
         </section>
 
         <section class="content-grid" aria-label="記帳與分析">
@@ -202,6 +207,8 @@
                   <option>網購</option>
                   <option>3C</option>
                   <option>交通</option>
+                  <option>機票</option>
+                  <option>住宿</option>
                   <option>學費</option>
                   <option>醫療</option>
                   <option>娛樂</option>
@@ -228,6 +235,7 @@
                 <option>chase credit prime VISA</option>
                 <option selected>學生證</option>
                 <option>現金</option>
+                <option>未記錄</option>
               </select>
             </label>
 
@@ -314,6 +322,8 @@
               <button class="pill-btn" type="button" data-category="網購">網購</button>
               <button class="pill-btn" type="button" data-category="3C">3C</button>
               <button class="pill-btn" type="button" data-category="交通">交通</button>
+              <button class="pill-btn" type="button" data-category="機票">機票</button>
+              <button class="pill-btn" type="button" data-category="住宿">住宿</button>
               <button class="pill-btn" type="button" data-category="房租">房租</button>
               <button class="pill-btn" type="button" data-category="代收代付">代收代付</button>
               <button class="pill-btn" type="button" data-category="收入">全部收入</button>
@@ -373,6 +383,6 @@
     <script src="./vendor/supabase.js"></script>
     <script src="./vendor/native.js"></script>
     <script src="./cloud.js"></script>
-    <script src="./app.js?v=20261115-cloud-1"></script>
+    <script src="./app.js?v=20261212-travel"></script>
   </body>
 </html>

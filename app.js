@@ -6,70 +6,9 @@ let CAMPUS_CARD_STARTING_BALANCE = 0;
 const CAMPUS_CARD_PAYMENT_METHOD = "學生證";
 const CASH_PAYMENT_METHOD = "現金";
 const TAIWAN_CARD_PAYMENT_METHOD = "台灣信用卡";
-const EXPENSE_CATEGORIES = ["房租", "超市", "學餐", "外食", "網購", "3C", "交通", "學費", "醫療", "娛樂", "其他"];
+const UNRECORDED_PAYMENT_METHOD = "未記錄";
+const EXPENSE_CATEGORIES = ["房租", "超市", "學餐", "外食", "網購", "3C", "交通", "機票", "住宿", "學費", "醫療", "娛樂", "其他"];
 const INCOME_CATEGORIES = ["rec center", "學校", "代收代付", "其他收入"];
-const MERCHANTS = [
-  "Apple Store",
-  "Marshall",
-  "Publix",
-  "Trader Joe's",
-  "Target",
-  "Oriental Market",
-  "Hometown market",
-  "ALDI",
-  "Dollar Tree",
-  "好市多",
-  "Sam's Club",
-  "Walmart",
-  "Ollie's",
-  "Buc-ee's",
-  "delta航空",
-  "Uber",
-  "Lyft",
-  "Amazon",
-  "Walmart.com",
-  "Target.com",
-  "Costco.com",
-  "Best Buy",
-  "Micro Center",
-  "eBay",
-  "Etsy",
-  "Temu",
-  "SHEIN",
-  "AliExpress",
-  "The Commons on the Green",
-  "Chick-fil-A",
-  "Starbucks HSC",
-  "Mein Bowl",
-  "Pepsi Vending API",
-  "WEPA",
-  "Panera Bread",
-  "Vocelli Pizza",
-  "The Den by Denny's",
-  "Moe's Southwest Grill",
-  "WOW American Eats",
-  "Einstein Bros. Bagels",
-  "Blenz",
-  "WOW Bao",
-  "The Grid",
-  "Magic City Eats",
-  "校園餐車",
-  "C-Store",
-  "UAB 校內餐飲",
-  "星巴克",
-  "Canes",
-  "珍珠奶茶",
-  "一般外食",
-  "operation assisted",
-  "lifeguard",
-  "UAB INTO",
-  "同學/朋友",
-  "個人",
-  "轉帳",
-  "利息",
-  "獎學金",
-  "其他",
-];
 const RENT_MERCHANTS = ["Marshall"];
 const SCHOOL_MEAL_MERCHANTS = [
   "The Commons on the Green",
@@ -104,9 +43,12 @@ const GROCERY_MERCHANTS = [
   "Walmart",
   "Ollie's",
   "Buc-ee's",
+  "Whole Foods",
 ];
-const TRANSPORT_MERCHANTS = ["delta航空", "Uber", "Lyft"];
-const DINING_MERCHANTS = ["星巴克", "Canes", "珍珠奶茶", "一般外食"];
+const TRANSPORT_MERCHANTS = ["delta航空", "Uber", "Lyft", "Metro", "BWI 火車"];
+const FLIGHT_MERCHANTS = ["Southwest Airlines", "delta航空"];
+const LODGING_MERCHANTS = ["DoubleTree by Hilton"];
+const DINING_MERCHANTS = ["星巴克", "Canes", "珍珠奶茶", "一般外食", "Bonkers' Chinese Burger"];
 const ONLINE_SHOPPING_MERCHANTS = [
   "Amazon",
   "Walmart.com",
@@ -143,15 +85,25 @@ const CATEGORY_MERCHANTS = {
   網購: ONLINE_SHOPPING_MERCHANTS,
   "3C": TECH_MERCHANTS,
   交通: TRANSPORT_MERCHANTS,
+  機票: FLIGHT_MERCHANTS,
+  住宿: LODGING_MERCHANTS,
   其他: OTHER_MERCHANTS,
   "rec center": REC_CENTER_INCOME_MERCHANTS,
   學校: SCHOOL_INCOME_MERCHANTS,
   代收代付: REIMBURSEMENT_INCOME_MERCHANTS,
   其他收入: OTHER_INCOME_MERCHANTS,
 };
-const PAYMENT_METHODS = ["台灣信用卡", "chase debit card", "chase credit prime VISA", "學生證", "現金"];
+const MERCHANTS = new Set(Object.values(CATEGORY_MERCHANTS).flat());
 const CHASE_DEBIT_PAYMENT_METHOD = "chase debit card";
 const PRIME_VISA_PAYMENT_METHOD = "chase credit prime VISA";
+const PAYMENT_METHODS = [
+  TAIWAN_CARD_PAYMENT_METHOD,
+  CHASE_DEBIT_PAYMENT_METHOD,
+  PRIME_VISA_PAYMENT_METHOD,
+  CAMPUS_CARD_PAYMENT_METHOD,
+  CASH_PAYMENT_METHOD,
+  UNRECORDED_PAYMENT_METHOD,
+];
 let isEditMode = false;
 let formRevision = null;
 let draftId = "";
@@ -196,6 +148,8 @@ const elements = {
   cashTwd: document.querySelector("#cashTwd"),
   taiwanCardTotal: document.querySelector("#taiwanCardTotal"),
   taiwanCardTwd: document.querySelector("#taiwanCardTwd"),
+  unrecordedPaymentTotal: document.querySelector("#unrecordedPaymentTotal"),
+  unrecordedPaymentTwd: document.querySelector("#unrecordedPaymentTwd"),
   categoryBars: document.querySelector("#categoryBars"),
   merchantBars: document.querySelector("#merchantBars"),
   monthlyTrendChart: document.querySelector("#monthlyTrendChart"),
@@ -499,12 +453,11 @@ function normalizeCategoryAndMerchant(item) {
   const rawNoteLower = note.toLowerCase();
   let effectiveMerchant = rawMerchant;
   if (!effectiveMerchant || effectiveMerchant === "其他") {
-    if (
-      rawNoteLower.includes("fly ticket") ||
-      rawNoteLower.includes("flight") ||
-      rawNoteLower.includes("機票") ||
-      rawNoteLower.includes("delta")
-    ) {
+    const travelMerchant = inferTravelMerchant(note);
+    if (travelMerchant) {
+      effectiveMerchant = travelMerchant;
+    } else if (rawNoteLower.includes("delta") ||
+        (rawCategory !== "機票" && /fly ticket|flight|機票/.test(rawNoteLower))) {
       effectiveMerchant = "delta航空";
     } else if (rawNoteLower.includes("ollie")) {
       effectiveMerchant = "Ollie's";
@@ -513,17 +466,22 @@ function normalizeCategoryAndMerchant(item) {
     }
   }
 
-  const inferredMerchant =
-    normalizeMerchant(effectiveMerchant) || inferMerchant(rawCategory, note) || inferGenericSchoolMeal(item);
+  const inferredMerchant = normalizeMerchant(effectiveMerchant) ||
+    (rawCategory === "機票" ? inferTravelMerchant(note) : inferMerchant(rawCategory, note)) ||
+    inferGenericSchoolMeal(item);
   const detectedMerchant =
     inferredMerchant === "星巴克" && isCampusCardPayment(item) ? "Starbucks HSC" : inferredMerchant;
   const schoolMealCategory = SCHOOL_MEAL_MERCHANTS.includes(detectedMerchant) ? "學餐" : "";
   const storeCategory = GROCERY_MERCHANTS.includes(detectedMerchant) ? "超市" : "";
   const techCategory = detectedMerchant === "Apple Store" ? "3C" : "";
-  const transportCategory =
-    TRANSPORT_MERCHANTS.includes(detectedMerchant) || detectedMerchant === "delta航空" ? "交通" : "";
+  const flightCategory = FLIGHT_MERCHANTS.includes(detectedMerchant) &&
+    (rawCategory === "機票" || !TRANSPORT_MERCHANTS.includes(detectedMerchant)) ? "機票" : "";
+  const lodgingCategory = LODGING_MERCHANTS.includes(detectedMerchant) ? "住宿" : "";
+  const transportCategory = TRANSPORT_MERCHANTS.includes(detectedMerchant) ? "交通" : "";
+  const diningCategory = detectedMerchant === "星巴克" || detectedMerchant === "Bonkers' Chinese Burger" ? "外食" : "";
   const categoryFromMerchant =
-    schoolMealCategory || (detectedMerchant === "星巴克" ? "外食" : storeCategory) || techCategory || transportCategory;
+    schoolMealCategory || diningCategory || storeCategory ||
+    techCategory || flightCategory || lodgingCategory || transportCategory;
   const category = categoryFromMerchant || normalizeCategory(rawCategory, item.type);
 
   return {
@@ -544,7 +502,7 @@ function normalizeCategory(value, type, merchant = "") {
   if (EXPENSE_CATEGORIES.includes(category)) return category;
 
   if (category === "Walmart/大賣場" || category === "Publix超市") return "超市";
-  if (category === "早餐" || category === "星巴克") return "外食";
+  if (category === "早餐" || category === "星巴克" || category === "餐廳") return "外食";
 
   return type === "income" ? "收入" : "其他";
 }
@@ -559,8 +517,10 @@ function normalizeIncomeMerchant(value, note) {
 function normalizeMerchant(value) {
   const merchant = String(value || "").trim();
   if (!merchant) return "";
-  if (MERCHANTS.includes(merchant)) return merchant;
+  if (MERCHANTS.has(merchant)) return merchant;
   const merchantLower = merchant.toLowerCase();
+  const travelMerchant = inferTravelMerchant(merchantLower);
+  if (travelMerchant) return travelMerchant;
   if (merchantLower.includes("delta") || merchantLower.includes("機票")) return "delta航空";
   if (merchantLower.includes("ollie")) return "Ollie's";
   if (merchantLower.includes("buc-ee") || merchantLower.includes("bucee")) return "Buc-ee's";
@@ -610,6 +570,8 @@ function inferIncomeCategory(merchant) {
 
 function inferMerchant(category, note) {
   const text = `${category || ""} ${note || ""}`.toLowerCase();
+  const travelMerchant = inferTravelMerchant(text);
+  if (travelMerchant) return travelMerchant;
 
   if (
     text.includes("delta") ||
@@ -665,6 +627,19 @@ function inferMerchant(category, note) {
   if (text.includes("target")) return "Target";
   if (text.includes("aldi")) return "ALDI";
 
+  return "";
+}
+
+function inferTravelMerchant(value) {
+  const text = String(value).trim().toLowerCase();
+  if (text.includes("southwest airlines") || (text.includes("southwest") && /機票|fly ticket|flight/.test(text))) {
+    return "Southwest Airlines";
+  }
+  if (text.includes("doubletree")) return "DoubleTree by Hilton";
+  if (/\bbwi\b/.test(text) && /火車|train/.test(text)) return "BWI 火車";
+  if (/^metro(?:\s*[(（]pending[)）])?$/.test(text)) return "Metro";
+  if (text.includes("bonkers") && text.includes("burger")) return "Bonkers' Chinese Burger";
+  if (text.includes("whole foods")) return "Whole Foods";
   return "";
 }
 
@@ -772,21 +747,6 @@ function renderStats(items) {
 
   const income = sumByType(items, "income");
   const expense = sumByType(items, "expense");
-  const debitCardExpense = items
-    .filter((item) => item.type === "expense" && item.paymentMethod === CHASE_DEBIT_PAYMENT_METHOD)
-    .reduce((total, item) => total + item.amount, 0);
-  const primeVisaExpense = items
-    .filter((item) => item.type === "expense" && item.paymentMethod === PRIME_VISA_PAYMENT_METHOD)
-    .reduce((total, item) => total + item.amount, 0);
-  const campusCardExpense = items
-    .filter((item) => item.type === "expense" && item.paymentMethod === CAMPUS_CARD_PAYMENT_METHOD)
-    .reduce((total, item) => total + item.amount, 0);
-  const cashExpense = items
-    .filter((item) => item.type === "expense" && item.paymentMethod === CASH_PAYMENT_METHOD)
-    .reduce((total, item) => total + item.amount, 0);
-  const taiwanCardExpense = items
-    .filter((item) => item.type === "expense" && item.paymentMethod === TAIWAN_CARD_PAYMENT_METHOD)
-    .reduce((total, item) => total + item.amount, 0);
   const balance = income - expense;
   const average = expense / getElapsedDaysInSelectedMonth();
 
@@ -797,16 +757,7 @@ function renderStats(items) {
   elements.monthlyBalance.textContent = formatUsd(balance);
   elements.monthlyBalanceTwd.textContent = formatTwdLine(balance);
   elements.dailyAverage.textContent = formatUsd(average || 0);
-  elements.debitCardTotal.textContent = formatUsd(debitCardExpense);
-  elements.debitCardTwd.textContent = formatTwdLine(debitCardExpense);
-  elements.primeVisaTotal.textContent = formatUsd(primeVisaExpense);
-  elements.primeVisaTwd.textContent = formatTwdLine(primeVisaExpense);
-  elements.campusCardTotal.textContent = formatUsd(campusCardExpense);
-  elements.campusCardTwd.textContent = formatTwdLine(campusCardExpense);
-  elements.cashTotal.textContent = formatUsd(cashExpense);
-  elements.cashTwd.textContent = formatTwdLine(cashExpense);
-  elements.taiwanCardTotal.textContent = formatUsd(taiwanCardExpense);
-  elements.taiwanCardTwd.textContent = formatTwdLine(taiwanCardExpense);
+  renderPaymentSummary(items);
 }
 
 function renderAllTimeStats(items) {
@@ -821,21 +772,6 @@ function renderAllTimeStats(items) {
 
   const income = sumByType(items, "income");
   const expense = sumByType(items, "expense");
-  const debitCardExpense = items
-    .filter((item) => item.type === "expense" && item.paymentMethod === CHASE_DEBIT_PAYMENT_METHOD)
-    .reduce((total, item) => total + item.amount, 0);
-  const primeVisaExpense = items
-    .filter((item) => item.type === "expense" && item.paymentMethod === PRIME_VISA_PAYMENT_METHOD)
-    .reduce((total, item) => total + item.amount, 0);
-  const campusCardExpense = items
-    .filter((item) => item.type === "expense" && item.paymentMethod === CAMPUS_CARD_PAYMENT_METHOD)
-    .reduce((total, item) => total + item.amount, 0);
-  const cashExpense = items
-    .filter((item) => item.type === "expense" && item.paymentMethod === CASH_PAYMENT_METHOD)
-    .reduce((total, item) => total + item.amount, 0);
-  const taiwanCardExpense = items
-    .filter((item) => item.type === "expense" && item.paymentMethod === TAIWAN_CARD_PAYMENT_METHOD)
-    .reduce((total, item) => total + item.amount, 0);
   const balance = income - expense;
   const averageMonthly = expense / monthCount;
 
@@ -846,16 +782,7 @@ function renderAllTimeStats(items) {
   elements.monthlyBalance.textContent = formatUsd(balance);
   elements.monthlyBalanceTwd.textContent = formatTwdLine(balance);
   elements.dailyAverage.textContent = formatUsd(averageMonthly || 0);
-  elements.debitCardTotal.textContent = formatUsd(debitCardExpense);
-  elements.debitCardTwd.textContent = formatTwdLine(debitCardExpense);
-  elements.primeVisaTotal.textContent = formatUsd(primeVisaExpense);
-  elements.primeVisaTwd.textContent = formatTwdLine(primeVisaExpense);
-  elements.campusCardTotal.textContent = formatUsd(campusCardExpense);
-  elements.campusCardTwd.textContent = formatTwdLine(campusCardExpense);
-  elements.cashTotal.textContent = formatUsd(cashExpense);
-  elements.cashTwd.textContent = formatTwdLine(cashExpense);
-  elements.taiwanCardTotal.textContent = formatUsd(taiwanCardExpense);
-  elements.taiwanCardTwd.textContent = formatTwdLine(taiwanCardExpense);
+  renderPaymentSummary(items);
 }
 
 function renderPretripStats() {
@@ -879,16 +806,25 @@ function renderPretripStats() {
   elements.dailyAverageLabel.textContent = "最大項目";
   elements.dailyAverage.textContent = formatTwdAmount(largest?.twd || 0);
   elements.dailyAverageNote.textContent = largest ? `${largest.item}｜匯率 ${formatRate(largest.rate)}` : "尚未匯入行前花費";
-  elements.debitCardTotal.textContent = "-";
-  elements.debitCardTwd.textContent = "行前花費不適用";
-  elements.primeVisaTotal.textContent = "-";
-  elements.primeVisaTwd.textContent = "行前花費不適用";
-  elements.campusCardTotal.textContent = "-";
-  elements.campusCardTwd.textContent = "行前花費不適用";
-  elements.cashTotal.textContent = "-";
-  elements.cashTwd.textContent = "行前花費不適用";
-  elements.taiwanCardTotal.textContent = "-";
-  elements.taiwanCardTwd.textContent = "行前花費不適用";
+  renderPaymentSummary(null);
+}
+
+function renderPaymentSummary(items) {
+  const totals = items && getExpenseTotals(items, "paymentMethod");
+  const rows = [
+    [CHASE_DEBIT_PAYMENT_METHOD, elements.debitCardTotal, elements.debitCardTwd],
+    [PRIME_VISA_PAYMENT_METHOD, elements.primeVisaTotal, elements.primeVisaTwd],
+    [CAMPUS_CARD_PAYMENT_METHOD, elements.campusCardTotal, elements.campusCardTwd],
+    [CASH_PAYMENT_METHOD, elements.cashTotal, elements.cashTwd],
+    [TAIWAN_CARD_PAYMENT_METHOD, elements.taiwanCardTotal, elements.taiwanCardTwd],
+    [UNRECORDED_PAYMENT_METHOD, elements.unrecordedPaymentTotal, elements.unrecordedPaymentTwd],
+  ];
+
+  for (const [method, usd, twd] of rows) {
+    const amount = totals?.[method] || 0;
+    usd.textContent = totals ? formatUsd(amount) : "-";
+    twd.textContent = totals ? formatTwdLine(amount) : "行前花費不適用";
+  }
 }
 
 function renderPretripCategoryBars() {

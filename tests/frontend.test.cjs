@@ -74,6 +74,39 @@ test("CSV export roundtrips quoted multiline notes and legacy income normalizati
   assert.throws(()=>w.eval('parseCsv("date,amount\\n2026-11-15,1")'),/欄位不完整/);
   w.close();
 });
+
+test("travel categories and unrecorded payments survive normalization and render in the form and summary", async () => {
+  const w = createWindow();
+  w.eval(cloud);
+  w.eval(app);
+  await tick();
+  const records = w.eval(`normalizeTransactions([
+    { date: "2026-10-01", category: "機票", merchant: "Southwest Airlines", paymentMethod: "未記錄", amount: 21 },
+    { date: "2026-10-01", category: "住宿", merchant: "DoubleTree by Hilton", paymentMethod: "未記錄", amount: 31 },
+    { date: "2026-10-01", category: "交通", merchant: "delta航空", paymentMethod: "現金", amount: 41 },
+    { date: "2026-10-01", category: "機票", note: "來回機票", paymentMethod: "未記錄", amount: 51 },
+    { date: "2026-10-01", category: "交通", merchant: "Metro", paymentMethod: "現金", amount: 3 },
+  ])`);
+  assert.deepEqual(Array.from(records, ({ category, merchant }) => [category, merchant]), [
+    ["機票", "Southwest Airlines"], ["住宿", "DoubleTree by Hilton"], ["交通", "delta航空"],
+    ["機票", ""], ["交通", "Metro"],
+  ]);
+  assert.equal(records[0].paymentMethod, "未記錄");
+
+  const { document } = w;
+  const category = document.querySelector("#category");
+  category.value = "機票";
+  category.dispatchEvent(new w.Event("change"));
+  assert.equal(document.querySelector('#merchant option[value="Southwest Airlines"]').textContent, "Southwest Airlines");
+  assert.equal(document.querySelector('#merchant option[value="DoubleTree by Hilton"]'), null);
+  assert.ok(document.querySelector('#categoryPills [data-category="住宿"]'));
+  assert.ok(Array.from(document.querySelector("#paymentMethod").options).some(({ value }) => value === "未記錄"));
+
+  w.eval(`renderPaymentSummary(${JSON.stringify(records)})`);
+  assert.equal(document.querySelector("#unrecordedPaymentTotal").textContent, "$103.00");
+  assert.equal(document.querySelector("#cashTotal").textContent, "$44.00");
+  w.close();
+});
 test("real vendor bundles load without a CDN or framework",()=>{
   const w=createWindow();
   w.eval(fs.readFileSync("vendor/supabase.js","utf8"));

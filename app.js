@@ -54,6 +54,19 @@ const RESTAURANT_MERCHANTS = ["Bonkers' Chinese Burger", "Wok A Holic", "Blue Pe
 const DINING_MERCHANTS = ["星巴克", "Canes", "珍珠奶茶", "一般外食", ...RESTAURANT_MERCHANTS];
 const SHOPPING_MERCHANTS = ["Marshalls", "航空太空博物館商店"];
 const ATTRACTION_MERCHANTS = ["National Archives"];
+const WASHINGTON_MERCHANTS = new Set([
+  "Southwest Airlines",
+  "DoubleTree by Hilton",
+  "Metro",
+  "BWI 火車",
+  "MARC",
+  "航空太空博物館商店",
+  "National Archives",
+  ...RESTAURANT_MERCHANTS,
+]);
+const WASHINGTON_CATEGORIES = new Set(["住宿", "景點"]);
+const WASHINGTON_TRIP_PATTERN = /華盛頓|Washington|D\.?\s*C\.?/i;
+const WASHINGTON_NOTE_PATTERN = /華盛頓|華府|washington|\bdc\b|d\.?\s*c\.?|smithsonian|史密森尼|博物館|國家檔案館|紀念碑|國會山莊|白宮|\bbwi\b|\bmarc\b|\biad\b|\bdca\b/i;
 const ONLINE_SHOPPING_MERCHANTS = [
   "Amazon",
   "Walmart.com",
@@ -175,11 +188,23 @@ const elements = {
   taiwanCardTwd: document.querySelector("#taiwanCardTwd"),
   unrecordedPaymentTotal: document.querySelector("#unrecordedPaymentTotal"),
   unrecordedPaymentTwd: document.querySelector("#unrecordedPaymentTwd"),
+  expenseScopeSummary: document.querySelector("#expenseScopeSummary"),
+  expenseScopeSubtitle: document.querySelector("#expenseScopeSubtitle"),
+  generalExpenseRatioBar: document.querySelector("#generalExpenseRatioBar"),
+  travelExpenseRatioBar: document.querySelector("#travelExpenseRatioBar"),
+  generalScopeCard: document.querySelector("#generalScopeCard"),
+  travelScopeCard: document.querySelector("#travelScopeCard"),
+  generalExpenseTotal: document.querySelector("#generalExpenseTotal"),
+  generalExpenseMeta: document.querySelector("#generalExpenseMeta"),
+  travelExpenseTotal: document.querySelector("#travelExpenseTotal"),
+  travelExpenseMeta: document.querySelector("#travelExpenseMeta"),
   categoryBars: document.querySelector("#categoryBars"),
   merchantBars: document.querySelector("#merchantBars"),
   monthlyTrendChart: document.querySelector("#monthlyTrendChart"),
+  trendTravelLegend: document.querySelector("#trendTravelLegend"),
   trendSection: document.querySelector("#trendSection"),
   searchFilter: document.querySelector("#searchFilter"),
+  scopePills: document.querySelector("#scopePills"),
   categoryPills: document.querySelector("#categoryPills"),
   filterCount: document.querySelector("#filterCount"),
   clearFilters: document.querySelector("#clearFilters"),
@@ -203,6 +228,7 @@ let selectedMonth = "";
 let editingId = "";
 let searchQuery = "";
 let filterCategory = "";
+let filterScope = "";
 let sortField = "date";
 let sortOrder = "desc";
 let justAddedId = "";
@@ -264,6 +290,10 @@ elements.tripEditor.addEventListener("toggle", () => {
   });
 
   elements.merchant.addEventListener("change", () => {
+    updateFormTone();
+  });
+
+  elements.note.addEventListener("input", () => {
     updateFormTone();
   });
 
@@ -377,6 +407,7 @@ async function init() {
       searchQuery = "";
       elements.searchFilter.value = "";
       filterCategory = "";
+      filterScope = "";
       formRevision = null;
     }
     setRateStatus(settings.rateUpdatedAt ? `帳本匯率更新：${formatRateTime(settings.rateUpdatedAt)}` : "帳本匯率尚未更新");
@@ -790,15 +821,48 @@ function formatTripDates(start, end) {
   return `${firstDay} – ${endYear} 年 ${endMonth} 月 ${endDay} 日`;
 }
 
+function isWashingtonTrip(trip) {
+  return WASHINGTON_TRIP_PATTERN.test(trip?.title || "");
+}
+
+function getTripTransactionIdSet() {
+  return new Set(tripRecord?.transactionIds || []);
+}
+
+function isCoreMarshallExpense(item) {
+  const merchant = (item?.merchant || "").toLowerCase();
+  const note = (item?.note || "").toLowerCase();
+  const category = item?.category || "";
+  return (
+    MARSHALL_NAME.test(merchant) ||
+    category === "房租" ||
+    MARSHALL_NAME.test(note) ||
+    merchant.includes("apple store") ||
+    category === "3C" ||
+    note.includes("mac air") ||
+    note.includes("macbook")
+  );
+}
+
+function isWashingtonExpense(item) {
+  if (!item || item.type !== "expense") return false;
+  if (isCoreMarshallExpense(item)) return false;
+  if (item.id && getTripTransactionIdSet().has(item.id)) return true;
+  if (WASHINGTON_CATEGORIES.has(item.category || "")) return true;
+  if (WASHINGTON_MERCHANTS.has(item.merchant || "")) return true;
+  return WASHINGTON_NOTE_PATTERN.test(item.note || "");
+}
+
 function renderTripCard() {
   const items = getTripItems();
   elements.tripPanel.hidden = !tripRecord;
+  elements.tripPanel.classList.toggle("is-washington", isWashingtonTrip(tripRecord));
   elements.tripEditorLabel.textContent = tripRecord ? "編輯旅遊紀錄" : "設定旅遊紀錄";
   elements.tripTitle.textContent = tripRecord?.title || "";
   elements.tripDates.textContent = tripRecord ? formatTripDates(tripRecord.start, tripRecord.end) : "";
   elements.tripTotal.textContent = tripRecord ? `US${formatUsd(sumByType(items, "expense"))}` : "";
   elements.tripCount.textContent = tripRecord ? `${items.length} 筆支出` : "";
-  elements.tripPhoto.hidden = !/華盛頓\s*(?:D\.?\s*C\.?|特區)|Washington[ ,]+D\.?\s*C\.?/i.test(tripRecord?.title || "");
+  elements.tripPhoto.hidden = !WASHINGTON_TRIP_PATTERN.test(tripRecord?.title || "");
 
   const days = getExpenseTotals(items, "date");
   const dailyCards = Object.entries(days).sort().map(([date, amount]) => {
@@ -835,6 +899,7 @@ function render() {
   if (selectedMonth === PRETRIP_FILTER) {
     if (elements.trendSection) elements.trendSection.hidden = true;
     renderPretripStats();
+    renderExpenseScopeSummary(null);
     renderCampusCardSummary(transactions);
     renderPretripCategoryBars();
     renderEmptyMerchantBars("行前花費沒有店家資料。");
@@ -847,6 +912,7 @@ function render() {
 
   if (selectedMonth === ALL_MONTHS_FILTER) {
     renderAllTimeStats(transactions);
+    renderExpenseScopeSummary(transactions);
     renderCampusCardSummary(transactions);
     renderCategoryBars(transactions);
     renderMerchantBars(transactions);
@@ -857,6 +923,7 @@ function render() {
   const filtered = getCurrentBaseItems();
 
   renderStats(filtered);
+  renderExpenseScopeSummary(showingTrip ? null : filtered);
   renderCampusCardSummary(transactions);
   renderCategoryBars(filtered);
   renderMerchantBars(filtered);
@@ -1035,12 +1102,73 @@ function renderPretripRows() {
   }
 }
 
+function splitExpenseScopes(items) {
+  const expenses = Array.isArray(items) ? items.filter((item) => item.type === "expense") : [];
+  const travelItems = [];
+  const generalItems = [];
+  for (const item of expenses) {
+    if (isWashingtonExpense(item)) travelItems.push(item);
+    else generalItems.push(item);
+  }
+  const travelTotal = travelItems.reduce((sum, item) => sum + item.amount, 0);
+  const generalTotal = generalItems.reduce((sum, item) => sum + item.amount, 0);
+  return {
+    generalItems,
+    travelItems,
+    generalTotal,
+    travelTotal,
+    totalExpense: generalTotal + travelTotal,
+  };
+}
+
+function renderExpenseScopeSummary(items) {
+  if (!elements.expenseScopeSummary) return;
+  const { generalItems, travelItems, generalTotal, travelTotal, totalExpense } = splitExpenseScopes(items);
+  if (!items || travelItems.length === 0) {
+    elements.expenseScopeSummary.hidden = true;
+    return;
+  }
+
+  elements.expenseScopeSummary.hidden = false;
+  const generalPct = totalExpense > 0 ? (generalTotal / totalExpense) * 100 : 0;
+  const travelPct = totalExpense > 0 ? 100 - generalPct : 0;
+
+  elements.expenseScopeSubtitle.textContent = generalItems.length
+    ? `總支出 ${formatUsd(totalExpense)}，清楚區分日常一般花費與華盛頓旅遊花費`
+    : `本期共 ${travelItems.length} 筆皆為華盛頓旅遊花費`;
+  elements.generalExpenseRatioBar.style.width = `${generalPct.toFixed(1)}%`;
+  elements.travelExpenseRatioBar.style.width = `${travelPct.toFixed(1)}%`;
+
+  elements.generalExpenseTotal.textContent = formatUsd(generalTotal);
+  elements.generalExpenseMeta.textContent = `${formatTwdLine(generalTotal)} · ${generalItems.length} 筆 (${generalPct.toFixed(1)}%)`;
+  elements.travelExpenseTotal.textContent = formatUsd(travelTotal);
+  elements.travelExpenseMeta.textContent = `${formatTwdLine(travelTotal)} · ${travelItems.length} 筆 (${travelPct.toFixed(1)}%)`;
+
+  syncScopeSelectionUi();
+}
+
+function syncScopeSelectionUi() {
+  if (elements.generalScopeCard) {
+    elements.generalScopeCard.classList.toggle("active", filterScope === "general");
+    elements.generalScopeCard.setAttribute("aria-pressed", String(filterScope === "general"));
+  }
+  if (elements.travelScopeCard) {
+    elements.travelScopeCard.classList.toggle("active", filterScope === "travel");
+    elements.travelScopeCard.setAttribute("aria-pressed", String(filterScope === "travel"));
+  }
+  if (elements.scopePills) {
+    elements.scopePills.querySelectorAll(".scope-pill").forEach((pill) => {
+      pill.classList.toggle("active", (pill.dataset.scope || "") === filterScope);
+    });
+  }
+}
+
 function renderCategoryBars(items) {
-  renderBars(elements.categoryBars, getExpenseTotals(items, "category"), "這個月份沒有支出資料。");
+  renderBars(elements.categoryBars, getExpenseBreakdown(items, "category"), "這個月份沒有支出資料。");
 }
 
 function renderMerchantBars(items) {
-  renderBars(elements.merchantBars, getExpenseTotals(items, "merchant"), "這個月份沒有店家資料。");
+  renderBars(elements.merchantBars, getExpenseBreakdown(items, "merchant"), "這個月份沒有店家資料。");
 }
 
 function renderEmptyMerchantBars(message) {
@@ -1056,41 +1184,46 @@ function getExpenseTotals(items, field) {
     }, {});
 }
 
+function getExpenseBreakdown(items, field) {
+  return items
+    .filter((item) => item.type === "expense" && item[field])
+    .reduce((acc, item) => {
+      const key = item[field];
+      if (!acc[key]) {
+        acc[key] = { total: 0, travelTotal: 0, marshallTotal: 0 };
+      }
+      acc[key].total += item.amount;
+      if (isWashingtonExpense(item)) acc[key].travelTotal += item.amount;
+      else if (isMarshallExpense(item)) acc[key].marshallTotal += item.amount;
+      return acc;
+    }, {});
+}
+
 function updateFormTone() {
   if (!elements.form) return;
-  const isIncome = elements.type?.value === "income";
-  const category = elements.category?.value;
-  const merchant = (elements.merchant?.value || "").toLowerCase();
-  const note = (elements.note?.value || "").toLowerCase();
-  const isMarshall =
-    !isIncome &&
-    (category === "房租" ||
-      category === "3C" ||
-      MARSHALL_NAME.test(merchant) ||
-      merchant.includes("apple store") ||
-      merchant.includes("delta") ||
-      /航空(?!太空)/.test(merchant) ||
-      note.includes("fly ticket") ||
-      note.includes("機票") ||
-      note.includes("flight"));
+  const preview = {
+    id: editingId || "",
+    type: elements.type?.value || "expense",
+    category: elements.category?.value || "",
+    merchant: elements.merchant?.value || "",
+    note: elements.note?.value || "",
+  };
+  const isIncome = preview.type === "income";
+  const isWashington = !isIncome && isWashingtonExpense(preview);
+  const isMarshall = !isIncome && !isWashington && isMarshallExpense(preview);
 
   elements.form.classList.toggle("is-income", isIncome);
+  elements.form.classList.toggle("is-washington", isWashington);
   elements.form.classList.toggle("is-marshall", isMarshall);
 }
 
 function isMarshallExpense(item) {
   if (!item || item.type !== "expense") return false;
+  if (isWashingtonExpense(item)) return false;
   const merchant = (item.merchant || "").toLowerCase();
   const note = (item.note || "").toLowerCase();
-  const category = item.category || "";
   return (
-    MARSHALL_NAME.test(merchant) ||
-    category === "房租" ||
-    MARSHALL_NAME.test(note) ||
-    merchant.includes("apple store") ||
-    category === "3C" ||
-    note.includes("mac air") ||
-    note.includes("macbook") ||
+    isCoreMarshallExpense(item) ||
     merchant.includes("delta") ||
     /航空(?!太空)/.test(merchant) ||
     note.includes("fly ticket") ||
@@ -1099,10 +1232,10 @@ function isMarshallExpense(item) {
   );
 }
 
-function renderBars(container, totals, emptyMessage) {
-  const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
-  const max = Math.max(...entries.map((entry) => entry[1]), 0);
-  const total = entries.reduce((sum, entry) => sum + entry[1], 0);
+function renderBars(container, breakdown, emptyMessage) {
+  const entries = Object.entries(breakdown).sort((a, b) => b[1].total - a[1].total);
+  const max = Math.max(...entries.map((entry) => entry[1].total), 0);
+  const total = entries.reduce((sum, entry) => sum + entry[1].total, 0);
 
   container.innerHTML = "";
 
@@ -1111,33 +1244,54 @@ function renderBars(container, totals, emptyMessage) {
     return;
   }
 
-  for (const [label, amount] of entries) {
+  for (const [label, stats] of entries) {
+    const amount = stats.total;
+    const travelAmount = stats.travelTotal;
+    const generalAmount = Math.max(amount - travelAmount, 0);
     const pct = total > 0 ? ((amount / total) * 100).toFixed(1) : "0.0";
     const node = elements.barTemplate.content.cloneNode(true);
     const rowEl = node.querySelector(".bar-row");
-    const labelLower = label.toLowerCase();
-    const isMarshall =
-      label === "房租" ||
-      MARSHALL_NAME.test(labelLower) ||
-      label === "3C" ||
-      labelLower.includes("apple store") ||
-      labelLower.includes("delta") ||
-      /航空(?!太空)/.test(labelLower) ||
-      labelLower.includes("機票") ||
-      labelLower.includes("flight");
-    if (isMarshall && rowEl) {
-      rowEl.classList.add("row-marshall");
-    }
+    const isAllWashington = travelAmount > 0 && travelAmount >= amount - 0.001;
+    const isMixedWashington = travelAmount > 0 && !isAllWashington;
+    const isMarshall = !isAllWashington && stats.marshallTotal > 0 && stats.marshallTotal >= amount - 0.001;
+
     if (rowEl) {
-      rowEl.title = `${label}: ${formatUsd(amount)} (${pct}%)`;
+      if (isAllWashington) rowEl.classList.add("row-washington");
+      else if (isMarshall) rowEl.classList.add("row-marshall");
+      else if (isMixedWashington) rowEl.classList.add("has-washington");
+
+      rowEl.title = isMixedWashington
+        ? `${label}: ${formatUsd(amount)} (${pct}%)｜一般 ${formatUsd(generalAmount)}｜華盛頓 ${formatUsd(travelAmount)}`
+        : `${label}: ${formatUsd(amount)} (${pct}%)`;
     }
+
     node.querySelector(".category-name").textContent = label;
     node.querySelector(".category-amount").textContent = formatUsd(amount);
+    if (isMixedWashington) {
+      const chip = document.createElement("span");
+      chip.className = "bar-travel-chip";
+      chip.textContent = `華盛頓 ${formatUsd(travelAmount)}`;
+      node.querySelector(".bar-amount-wrap").append(chip);
+    }
+
     const pctEl = node.querySelector(".category-pct");
     if (pctEl) {
       pctEl.textContent = `${pct}%`;
     }
-    node.querySelector(".bar-fill").style.width = `${Math.max((amount / max) * 100, 4)}%`;
+
+    const totalWidth = Math.max((amount / max) * 100, 4);
+    const barFill = node.querySelector(".bar-fill");
+    if (isMixedWashington) {
+      const travelShare = travelAmount / amount;
+      const travelWidth = totalWidth * travelShare;
+      barFill.style.width = `${Math.max(totalWidth - travelWidth, 0)}%`;
+      const travelFill = document.createElement("span");
+      travelFill.className = "bar-fill-travel";
+      travelFill.style.width = `${travelWidth}%`;
+      node.querySelector(".bar-track").append(travelFill);
+    } else {
+      barFill.style.width = `${totalWidth}%`;
+    }
     container.append(node);
   }
 }
@@ -1168,10 +1322,11 @@ function renderRows(items) {
 
   for (const item of items) {
     const tr = document.createElement("tr");
-    const isMarshall = isMarshallExpense(item);
+    const isWashington = isWashingtonExpense(item);
+    const isMarshall = !isWashington && isMarshallExpense(item);
     const typeClass = item.type === "income" ? "row-income" : "row-expense";
-    const marshallClass = isMarshall ? " row-marshall" : "";
-    tr.className = `transaction-row ${typeClass}${marshallClass}`;
+    const toneClass = isWashington ? " row-washington" : (isMarshall ? " row-marshall" : "");
+    tr.className = `transaction-row ${typeClass}${toneClass}`;
     if (justAddedId && item.id === justAddedId) {
       tr.classList.add("just-added");
     }
@@ -1180,6 +1335,7 @@ function renderRows(items) {
     const dayBadgeHtml = dayInfo
       ? `<span class="day-badge ${dayInfo.isWeekend ? "weekend" : "weekday"}" title="${dayInfo.isWeekend ? "假日" : "平日"}">${escapeHtml(dayInfo.name)}</span>`
       : "";
+    const travelBadgeHtml = isWashington ? '<span class="travel-badge">華盛頓</span>' : "";
 
     tr.innerHTML = `
       <td>
@@ -1188,7 +1344,12 @@ function renderRows(items) {
           ${dayBadgeHtml}
         </div>
       </td>
-      <td><span class="type-pill ${item.type}">${item.type === "income" ? "收入" : "支出"}</span></td>
+      <td>
+        <div class="type-cell">
+          <span class="type-pill ${item.type}">${item.type === "income" ? "收入" : "支出"}</span>
+          ${travelBadgeHtml}
+        </div>
+      </td>
       <td>${escapeHtml(item.category)}</td>
       <td>${escapeHtml(item.merchant || "-")}</td>
       <td>${escapeHtml(item.paymentMethod || "-")}</td>
@@ -1308,10 +1469,20 @@ function getCurrentBaseItems() {
 
 function renderCurrentFilteredRows() {
   if (selectedMonth === PRETRIP_FILTER) {
+    if (elements.scopePills) elements.scopePills.hidden = true;
     return;
   }
 
   const baseItems = getCurrentBaseItems();
+  const hasTravelInScope = selectedMonth !== TRIP_FILTER && baseItems.some(isWashingtonExpense);
+  if (elements.scopePills) {
+    elements.scopePills.hidden = !hasTravelInScope;
+  }
+  if (!hasTravelInScope && filterScope) {
+    filterScope = "";
+  }
+  syncScopeSelectionUi();
+
   let filtered = [...baseItems];
 
   if (searchQuery) {
@@ -1319,6 +1490,8 @@ function renderCurrentFilteredRows() {
       const dayInfo = getDayOfWeekInfo(item.date);
       const dayName = dayInfo ? dayInfo.name.toLowerCase() : "";
       const dayType = dayInfo ? (dayInfo.isWeekend ? "假日 週末" : "平日") : "";
+      const isWashington = isWashingtonExpense(item);
+      const scopeTags = isWashington ? "華盛頓 washington dc 旅遊 旅遊花費" : (item.type === "expense" ? "一般 一般花費" : "");
       const matchType = (item.type === "income" ? "收入 income" : "支出 expense").includes(searchQuery);
       const matchDate =
         String(item.date || "").toLowerCase().includes(searchQuery) ||
@@ -1329,8 +1502,14 @@ function renderCurrentFilteredRows() {
       const matchMethod = String(item.paymentMethod || "").toLowerCase().includes(searchQuery);
       const matchNote = String(item.note || "").toLowerCase().includes(searchQuery);
       const matchAmount = String(item.amount || "").includes(searchQuery);
-      return matchType || matchDate || matchCategory || matchMerchant || matchMethod || matchNote || matchAmount;
+      return matchType || matchDate || matchCategory || matchMerchant || matchMethod || matchNote || matchAmount || scopeTags.includes(searchQuery);
     });
+  }
+
+  if (filterScope === "general") {
+    filtered = filtered.filter((item) => item.type === "expense" && !isWashingtonExpense(item));
+  } else if (filterScope === "travel") {
+    filtered = filtered.filter((item) => isWashingtonExpense(item));
   }
 
   if (filterCategory) {
@@ -1352,7 +1531,7 @@ function renderCurrentFilteredRows() {
   });
 
   if (elements.filterCount) {
-    if (searchQuery || filterCategory) {
+    if (searchQuery || filterCategory || filterScope) {
       elements.filterCount.textContent = `顯示 ${filtered.length} / ${baseItems.length} 筆資料`;
     } else {
       elements.filterCount.textContent = `共 ${baseItems.length} 筆資料`;
@@ -1360,16 +1539,24 @@ function renderCurrentFilteredRows() {
   }
 
   if (elements.clearFilters) {
-    elements.clearFilters.hidden = !(searchQuery || filterCategory);
+    elements.clearFilters.hidden = !(searchQuery || filterCategory || filterScope);
   }
 
   renderRows(filtered);
+}
+
+function setScopeFilter(nextScope) {
+  filterScope = nextScope || "";
+  syncScopeSelectionUi();
+  renderCurrentFilteredRows();
 }
 
 function resetTableFilters() {
   searchQuery = "";
   elements.searchFilter.value = "";
   filterCategory = "";
+  filterScope = "";
+  syncScopeSelectionUi();
   elements.categoryPills.querySelectorAll(".pill-btn").forEach((button) => {
     button.classList.toggle("active", button.dataset.category === "");
   });
@@ -1382,6 +1569,22 @@ function setupTableControls() {
       renderCurrentFilteredRows();
     });
   }
+
+  if (elements.scopePills) {
+    elements.scopePills.addEventListener("click", (e) => {
+      const btn = e.target.closest(".scope-pill");
+      if (!btn) return;
+      setScopeFilter(btn.dataset.scope || "");
+    });
+  }
+
+  [elements.generalScopeCard, elements.travelScopeCard].forEach((card) => {
+    if (!card) return;
+    card.addEventListener("click", () => {
+      const targetScope = card.dataset.scope || "";
+      setScopeFilter(filterScope === targetScope ? "" : targetScope);
+    });
+  });
 
   if (elements.categoryPills) {
     elements.categoryPills.addEventListener("click", (e) => {
@@ -1445,8 +1648,14 @@ function renderMonthlyTrendChart(items) {
     const monthItems = items.filter((t) => t.date.startsWith(m));
     const income = sumByType(monthItems, "income");
     const expense = sumByType(monthItems, "expense");
-    return { month: m, income, expense };
+    const travelExpense = sumByType(monthItems.filter(isWashingtonExpense), "expense");
+    const generalExpense = Math.max(expense - travelExpense, 0);
+    return { month: m, income, expense, travelExpense, generalExpense };
   });
+  const hasAnyTravel = monthData.some((d) => d.travelExpense > 0);
+  if (elements.trendTravelLegend) {
+    elements.trendTravelLegend.hidden = !hasAnyTravel;
+  }
 
   const maxVal = Math.max(...monthData.map((d) => Math.max(d.income, d.expense)), 100);
   const width = 560;
@@ -1467,6 +1676,10 @@ function renderMonthlyTrendChart(items) {
         <stop offset="0%" stop-color="#e07a24"/>
         <stop offset="100%" stop-color="#a15c13"/>
       </linearGradient>
+      <linearGradient id="trendTravelGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3b82f6"/>
+        <stop offset="100%" stop-color="#1d4ed8"/>
+      </linearGradient>
     </defs>`;
   svg += `<line x1="${padding.left}" y1="${baseY}" x2="${width - padding.right}" y2="${baseY}" stroke="rgba(183, 121, 31, 0.2)" stroke-dasharray="4 3" stroke-width="1"/>`;
 
@@ -1475,21 +1688,34 @@ function renderMonthlyTrendChart(items) {
     const groupCenterX = slotX + slotWidth / 2;
     const incomeHeight = Math.max((d.income / maxVal) * chartHeight, d.income > 0 ? 4 : 0);
     const expenseHeight = Math.max((d.expense / maxVal) * chartHeight, d.expense > 0 ? 4 : 0);
+    const travelHeight = d.travelExpense > 0
+      ? Math.max((d.travelExpense / d.expense) * expenseHeight, d.generalExpense > 0 ? 3 : expenseHeight)
+      : 0;
+    const generalHeight = Math.max(expenseHeight - travelHeight, 0);
 
     const incomeX = groupCenterX - barWidth - 2;
     const expenseX = groupCenterX + 2;
     const incomeY = baseY - incomeHeight;
-    const expenseY = baseY - expenseHeight;
+    const generalY = baseY - generalHeight;
+    const travelY = generalY - travelHeight;
 
     const isCurrentSelected = selectedMonth === d.month;
     const label = d.month.slice(5) + "月";
+    const tooltip = d.travelExpense > 0
+      ? `${d.month}｜收入: $${d.income.toFixed(2)}｜一般花費: $${d.generalExpense.toFixed(2)}｜華盛頓旅遊: $${d.travelExpense.toFixed(2)}`
+      : `${d.month}｜收入: $${d.income.toFixed(2)}｜支出: $${d.expense.toFixed(2)}`;
+
+    const expenseBarsSvg = d.travelExpense > 0
+      ? `${generalHeight > 0 ? `<rect x="${expenseX}" y="${generalY}" width="${barWidth}" height="${generalHeight}" rx="3" fill="url(#trendExpenseGrad)"/>` : ""}
+         <rect x="${expenseX}" y="${travelY}" width="${barWidth}" height="${travelHeight}" rx="5" fill="url(#trendTravelGrad)"/>`
+      : `<rect x="${expenseX}" y="${baseY - expenseHeight}" width="${barWidth}" height="${expenseHeight}" rx="5" fill="url(#trendExpenseGrad)"/>`;
 
     svg += `
       <g class="trend-bar-group ${isCurrentSelected ? "active" : ""}" data-trend-month="${d.month}" tabindex="0" role="button" aria-label="${d.month}收支">
         <rect class="bar-bg" x="${slotX + 2}" y="${padding.top - 6}" width="${slotWidth - 4}" height="${chartHeight + 10}" rx="8" fill="${isCurrentSelected ? "rgba(183, 121, 31, 0.12)" : "transparent"}"/>
-        <title>${d.month}｜收入: $${d.income.toFixed(2)}｜支出: $${d.expense.toFixed(2)}</title>
+        <title>${tooltip}</title>
         <rect x="${incomeX}" y="${incomeY}" width="${barWidth}" height="${incomeHeight}" rx="5" fill="url(#trendIncomeGrad)"/>
-        <rect x="${expenseX}" y="${expenseY}" width="${barWidth}" height="${expenseHeight}" rx="5" fill="url(#trendExpenseGrad)"/>
+        ${expenseBarsSvg}
         <text x="${groupCenterX}" y="${height - 7}" text-anchor="middle" font-size="11" font-weight="${isCurrentSelected ? "700" : "500"}" fill="${isCurrentSelected ? "#b7791f" : "#7b6a52"}">${label}</text>
       </g>
     `;

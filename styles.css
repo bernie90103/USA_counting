@@ -413,6 +413,58 @@ small {
   border-radius: var(--radius);
   background: linear-gradient(145deg, #fffcf4 15%, #f9eddb 100%);
   box-shadow: var(--shadow-card);
+  transition: border-color 260ms ease, box-shadow 260ms ease, background 260ms ease;
+}
+
+.trip-panel.is-washington {
+  border-color: rgba(37, 99, 235, 0.24);
+  background: linear-gradient(145deg, rgba(247, 250, 255, 0.96) 14%, rgba(226, 239, 255, 0.92) 100%);
+  box-shadow: 0 16px 40px rgba(30, 64, 175, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.trip-panel.is-washington .trip-dates {
+  color: #1e40af;
+}
+
+.trip-panel.is-washington .trip-content h2 {
+  color: #172554;
+}
+
+.trip-panel.is-washington .trip-total strong {
+  color: #1d4ed8;
+}
+
+.trip-panel.is-washington .trip-total span {
+  color: #334155;
+}
+
+.trip-panel.is-washington .trip-link {
+  border-color: #1d4ed8;
+  background: linear-gradient(135deg, #1d4ed8, #2563eb);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.24);
+}
+
+.trip-panel.is-washington .trip-link:hover:not(:disabled) {
+  background: linear-gradient(135deg, #1e40af, #1d4ed8);
+  box-shadow: 0 10px 24px rgba(30, 64, 175, 0.32);
+}
+
+.trip-panel.is-washington .trip-days {
+  border-top-color: rgba(37, 99, 235, 0.14);
+  background: rgba(239, 246, 255, 0.65);
+}
+
+.trip-panel.is-washington .trip-day {
+  border-color: rgba(37, 99, 235, 0.16);
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.trip-panel.is-washington .trip-day time {
+  color: #3b5998;
+}
+
+.trip-panel.is-washington .trip-day strong {
+  color: #1e3a8a;
 }
 
 .trip-overview {
@@ -818,6 +870,140 @@ small {
   font-size: 0.76rem;
 }
 
+.expense-scope-summary {
+  display: grid;
+  gap: 14px;
+  margin: -18px 0 28px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(145deg, rgba(255, 255, 252, 0.76), rgba(244, 248, 255, 0.56));
+  box-shadow: var(--shadow-card), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.expense-scope-header {
+  display: grid;
+  gap: 10px;
+}
+
+.expense-scope-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.expense-scope-subtitle {
+  display: block;
+  margin-top: 3px;
+  color: var(--subtle);
+  font-size: 0.78rem;
+}
+
+.expense-scope-track {
+  display: flex;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.expense-scope-fill {
+  display: block;
+  height: 100%;
+  transition: width 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.expense-scope-fill.general {
+  background: linear-gradient(90deg, #b7791f, #e09424);
+}
+
+.expense-scope-fill.travel {
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+}
+
+.expense-scope-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.expense-scope-card {
+  display: grid;
+  gap: 5px;
+  padding: 13px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: 15px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease, background 220ms ease;
+}
+
+.expense-scope-card.general {
+  background: linear-gradient(145deg, rgba(255, 252, 245, 0.85), rgba(254, 245, 226, 0.65));
+  border-color: rgba(183, 121, 31, 0.22);
+}
+
+.expense-scope-card.general:hover,
+.expense-scope-card.general.active {
+  transform: translateY(-2px);
+  border-color: rgba(183, 121, 31, 0.5);
+  box-shadow: 0 8px 20px rgba(183, 121, 31, 0.14);
+}
+
+.expense-scope-card.travel {
+  background: linear-gradient(145deg, rgba(244, 249, 255, 0.92), rgba(226, 239, 255, 0.75));
+  border-color: rgba(37, 99, 235, 0.26);
+}
+
+.expense-scope-card.travel:hover,
+.expense-scope-card.travel.active {
+  transform: translateY(-2px);
+  border-color: rgba(37, 99, 235, 0.55);
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.16);
+}
+
+.scope-card-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.expense-scope-card.travel .scope-card-label {
+  color: #1e40af;
+}
+
+.channel-dot.general-expense { background: var(--amber); }
+.channel-dot.washington-travel { background: #2563eb; }
+
+.expense-scope-card strong {
+  font-family: var(--font-heading);
+  font-size: 1.32rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.expense-scope-card.general strong { color: #92540d; }
+.expense-scope-card.travel strong { color: #1d4ed8; }
+
+.expense-scope-card small {
+  color: var(--subtle);
+  font-size: 0.76rem;
+}
+
+.expense-scope-card.travel small {
+  color: #3b5998;
+}
+
 .content-grid {
   display: grid;
   grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
@@ -892,6 +1078,24 @@ small {
 
 .entry-panel.is-marshall .primary-button:hover {
   background: linear-gradient(135deg, #be123c, #e11d48);
+}
+
+.entry-panel.is-washington {
+  border-color: rgba(37, 99, 235, 0.4);
+  box-shadow: 0 14px 38px rgba(37, 99, 235, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.entry-panel.is-washington .eyebrow {
+  color: #1d4ed8;
+}
+
+.entry-panel.is-washington .primary-button {
+  background: linear-gradient(135deg, #1d4ed8, #2563eb);
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.26);
+}
+
+.entry-panel.is-washington .primary-button:hover {
+  background: linear-gradient(135deg, #1e40af, #1d4ed8);
 }
 
 form label {
@@ -1044,6 +1248,10 @@ form label {
   background: var(--pink);
 }
 
+.legend-dot.travel {
+  background: #2563eb;
+}
+
 .trend-chart {
   width: 100%;
   min-height: 120px;
@@ -1166,6 +1374,57 @@ form label {
   box-shadow: 0 0 10px rgba(225, 29, 72, 0.32);
 }
 
+/* 華盛頓消費分析指標小卡美學藍底 */
+.bar-row.row-washington {
+  border-color: rgba(37, 99, 235, 0.3);
+  background: linear-gradient(145deg, rgba(243, 248, 255, 0.92) 0%, rgba(226, 239, 255, 0.72) 100%);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.bar-row.row-washington:hover {
+  border-color: rgba(37, 99, 235, 0.5);
+  background: linear-gradient(145deg, rgba(248, 251, 255, 0.98) 0%, rgba(219, 234, 254, 0.88) 100%);
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.16), inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.bar-row.row-washington .category-name {
+  color: #1e3a8a;
+}
+
+.bar-row.row-washington .category-amount {
+  color: #1d4ed8;
+}
+
+.bar-row.row-washington .category-pct {
+  color: #1e40af;
+  background: rgba(37, 99, 235, 0.09);
+  border-color: rgba(37, 99, 235, 0.22);
+}
+
+.bar-row.row-washington .bar-track {
+  border-color: rgba(37, 99, 235, 0.18);
+  background: rgba(191, 219, 254, 0.38);
+}
+
+.bar-row.row-washington .bar-fill {
+  background: linear-gradient(90deg, #1d4ed8 0%, #3b82f6 55%, #7dd3fc 100%);
+  box-shadow: 0 0 10px rgba(37, 99, 235, 0.28);
+}
+
+.bar-travel-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(37, 99, 235, 0.24);
+  background: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .bar-header,
 .bar-label {
   display: flex;
@@ -1220,6 +1479,7 @@ form label {
 }
 
 .bar-track {
+  display: flex;
   height: 5px;
   overflow: hidden;
   border: 1px solid rgba(180, 131, 42, 0.18);
@@ -1235,6 +1495,14 @@ form label {
   border-radius: inherit;
   background: linear-gradient(90deg, #b7791f 0%, #e09424 55%, #fbbf24 100%);
   box-shadow: 0 0 10px rgba(192, 132, 47, 0.28);
+  transition: width 350ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bar-fill-travel {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
   transition: width 350ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1287,6 +1555,31 @@ form label {
   border-color: rgba(183, 121, 31, 0.45);
   background: #ffffff;
   box-shadow: 0 0 0 4px rgba(183, 121, 31, 0.12), 0 8px 20px rgba(125, 91, 45, 0.08);
+}
+
+.scope-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scope-pill.travel {
+  border-color: rgba(37, 99, 235, 0.26);
+  color: #1e40af;
+  background: rgba(239, 246, 255, 0.72);
+}
+
+.scope-pill.travel:hover {
+  border-color: rgba(37, 99, 235, 0.5);
+  background: #ffffff;
+  color: #1d4ed8;
+}
+
+.scope-pill.travel.active {
+  border-color: transparent;
+  color: #ffffff;
+  background: linear-gradient(135deg, #1d4ed8, #2563eb);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
 .filter-pills {
@@ -1531,6 +1824,65 @@ tbody tr.row-marshall.just-added {
   animation: rowHighlightMarshall 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 
+/* 華盛頓消費美學藍樣式 (淡晴空藍底色、精緻藍框與左側藍光指示；保留支出膠囊與平假日徽章配色) */
+tbody tr.row-washington {
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.085) 0%, rgba(239, 246, 255, 0.78) 28%, rgba(56, 189, 248, 0.04) 100%);
+}
+
+tbody tr.row-washington td {
+  border-bottom: 1px solid rgba(37, 99, 235, 0.2);
+}
+
+tbody tr.row-washington td:first-child {
+  box-shadow: inset 4px 0 0 #2563eb;
+}
+
+tbody tr.row-washington:hover {
+  background: rgba(37, 99, 235, 0.13) !important;
+}
+
+tbody tr.row-washington td.amount {
+  color: #1d4ed8;
+}
+
+@keyframes rowHighlightWashington {
+  0% {
+    background: rgba(37, 99, 235, 0.28);
+    box-shadow: 0 0 18px rgba(37, 99, 235, 0.34);
+  }
+  100% {
+    background: linear-gradient(90deg, rgba(37, 99, 235, 0.085) 0%, rgba(239, 246, 255, 0.78) 28%, rgba(56, 189, 248, 0.04) 100%);
+    box-shadow: none;
+  }
+}
+
+tbody tr.row-washington.just-added {
+  animation: rowHighlightWashington 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.type-cell {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.travel-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  color: #1d4ed8;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.12) 0%, rgba(56, 189, 248, 0.09) 100%);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
 th {
   color: var(--blue);
   font-size: 0.72rem;
@@ -1753,7 +2105,8 @@ td.amount {
   }
 
   .dashboard,
-  .split {
+  .split,
+  .expense-scope-cards {
     grid-template-columns: 1fr;
   }
 
@@ -1818,6 +2171,7 @@ body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inse
   #transactions table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   #transactionRows { display: grid; gap: 14px; }
   #transactionRows tr { display: block; border: 1px solid rgba(131, 99, 56, .15); border-radius: 16px; overflow: hidden; }
+  #transactionRows tr.row-washington { border-color: rgba(37, 99, 235, 0.28); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08); }
   #transactionRows td, .edit-mode #transactionRows td.edit-only {
     display: flex !important; align-items: baseline; justify-content: space-between;
     gap: 14px; padding: 9px 12px; white-space: normal; overflow-wrap: anywhere; text-align: right;

@@ -276,3 +276,130 @@ test("existing six-character password reaches Supabase login without a new-passw
   assert.equal(password.value, "");
   w.close();
 });
+
+test("Washington travel expenses render in aesthetic blue and stay distinct from general and Marshall expenses", async () => {
+  const w = createWindow();
+  const style = w.document.createElement("style");
+  style.textContent = fs.readFileSync("styles.css", "utf8");
+  w.document.head.append(style);
+  const state = {
+    id: "dc-ledger",
+    revision: 1,
+    role: "owner",
+    settings: {
+      exchangeRate: 32.5,
+      deposits: [],
+      pretripExpenses: [],
+      trip: {
+        title: "華盛頓 DC 消費紀錄",
+        start: "2026-12-01",
+        end: "2026-12-03",
+        transactionIds: ["dc-hotel", "dc-food", "dc-trip-grocery", "rent-overlap"],
+      },
+    },
+    transactions: [
+      { id: "rent-overlap", date: "2026-12-01", type: "expense", category: "房租", merchant: "Marshall", paymentMethod: "chase debit card", note: "December rent", amount: 1000 },
+      { id: "gen-food", date: "2026-12-05", type: "expense", category: "外食", merchant: "Canes", paymentMethod: "chase debit card", note: "Lunch", amount: 20 },
+      { id: "gen-grocery", date: "2026-12-06", type: "expense", category: "超市", merchant: "Publix", paymentMethod: "chase debit card", note: "Groceries", amount: 30 },
+      { id: "dc-hotel", date: "2026-12-01", type: "expense", category: "住宿", merchant: "DoubleTree by Hilton", paymentMethod: "台灣信用卡", note: "Hotel", amount: 300 },
+      { id: "dc-food", date: "2026-12-02", type: "expense", category: "外食", merchant: "Bonkers' Chinese Burger", paymentMethod: "chase debit card", note: "Dinner", amount: 40 },
+      { id: "dc-trip-grocery", date: "2026-12-03", type: "expense", category: "超市", merchant: "Whole Foods", paymentMethod: "現金", note: "Snacks", amount: 30 },
+      { id: "dc-flight", date: "2026-12-10", type: "expense", category: "機票", merchant: "Southwest Airlines", paymentMethod: "未記錄", note: "來回機票", amount: 180 },
+      { id: "income-1", date: "2026-12-04", type: "income", category: "rec center", merchant: "lifeguard", paymentMethod: "chase debit card", note: "Paycheck", amount: 500 },
+    ],
+  };
+  w.LEDGER_CONFIG = { supabaseUrl: "https://example.supabase.co", publishableKey: "sb_publishable_example" };
+  w.LedgerSupabase = {
+    createClient: () => ({
+      auth: {
+        onAuthStateChange: () => {},
+        getSession: async () => ({ data: { session: { user: { id: "owner" } } } }),
+      },
+      rpc: async () => ({ data: structuredClone(state) }),
+    }),
+  };
+  w.eval(cloud);
+  w.eval(app);
+  await tick();
+
+  const find = (id) => w.document.getElementById(id);
+  const { document } = w;
+
+  // Trip hero card uses aesthetic blue theme for Washington.
+  assert.equal(find("tripPanel").classList.contains("is-washington"), true);
+  assert.equal(find("tripPhoto").hidden, false);
+
+  // Scope summary separates general vs Washington travel expenses.
+  assert.equal(find("expenseScopeSummary").hidden, false);
+  assert.equal(find("generalExpenseTotal").textContent, "$1,050.00");
+  assert.match(find("generalExpenseMeta").textContent, /3 筆/);
+  assert.equal(find("travelExpenseTotal").textContent, "$550.00");
+  assert.match(find("travelExpenseMeta").textContent, /4 筆/);
+
+  // Trend chart shows Washington travel legend and stacked gradient.
+  assert.equal(find("trendTravelLegend").hidden, false);
+  assert.match(find("monthlyTrendChart").innerHTML, /trendTravelGrad/);
+
+  // Analysis bars color pure Washington items blue, Marshall red, and mixed categories split.
+  const categoryBars = [...find("categoryBars").querySelectorAll(".bar-row")];
+  const barByName = (bars, name) => bars.find((row) => row.querySelector(".category-name").textContent === name);
+  assert.equal(barByName(categoryBars, "房租").classList.contains("row-marshall"), true);
+  assert.equal(barByName(categoryBars, "房租").classList.contains("row-washington"), false);
+  assert.equal(barByName(categoryBars, "住宿").classList.contains("row-washington"), true);
+  assert.equal(barByName(categoryBars, "機票").classList.contains("row-washington"), true);
+  const diningBar = barByName(categoryBars, "外食");
+  assert.equal(diningBar.classList.contains("has-washington"), true);
+  assert.equal(diningBar.querySelector(".bar-travel-chip").textContent, "華盛頓 $40.00");
+  assert.ok(diningBar.querySelector(".bar-fill-travel"));
+
+  // Table rows preserve income green, Marshall red, weekday/weekend badges, and expense pill while marking Washington blue.
+  const rows = [...find("transactionRows").querySelectorAll("tr")];
+  const rowByText = (text) => rows.find((row) => row.textContent.includes(text));
+  assert.equal(rowByText("Marshall").classList.contains("row-marshall"), true);
+  assert.equal(rowByText("Marshall").classList.contains("row-washington"), false);
+  assert.equal(rowByText("lifeguard").classList.contains("row-income"), true);
+  assert.equal(rowByText("DoubleTree by Hilton").classList.contains("row-washington"), true);
+  assert.equal(rowByText("Southwest Airlines").classList.contains("row-washington"), true);
+  assert.equal(rowByText("Southwest Airlines").classList.contains("row-marshall"), false);
+  assert.equal(rowByText("Whole Foods").classList.contains("row-washington"), true);
+  assert.equal(rowByText("Publix").classList.contains("row-washington"), false);
+  assert.ok(rowByText("DoubleTree by Hilton").querySelector(".type-pill.expense"));
+  assert.equal(rowByText("DoubleTree by Hilton").querySelector(".travel-badge").textContent, "華盛頓");
+  assert.ok(rowByText("DoubleTree by Hilton").querySelector(".day-badge.weekday"));
+  assert.ok(rowByText("Canes").querySelector(".day-badge.weekend"));
+
+  // Scope filter pills and summary cards toggle between general and Washington travel rows.
+  assert.equal(find("scopePills").hidden, false);
+  find("travelScopeCard").click();
+  assert.equal(find("transactionRows").querySelectorAll("tr").length, 4);
+  assert.equal(find("travelScopeCard").classList.contains("active"), true);
+  assert.equal(find("clearFilters").hidden, false);
+
+  document.querySelector('#scopePills [data-scope="general"]').click();
+  assert.equal(find("transactionRows").querySelectorAll("tr").length, 3);
+  assert.equal(find("generalScopeCard").classList.contains("active"), true);
+
+  find("clearFilters").click();
+  assert.equal(find("transactionRows").querySelectorAll("tr").length, 8);
+
+  // Search matches Washington tag even when text doesn't contain "華盛頓".
+  find("searchFilter").value = "華盛頓";
+  find("searchFilter").dispatchEvent(new w.Event("input"));
+  assert.equal(find("transactionRows").querySelectorAll("tr").length, 4);
+
+  // Entry form transitions to aesthetic blue for Washington categories/merchants/notes.
+  const form = find("transactionForm");
+  find("category").value = "住宿";
+  find("category").dispatchEvent(new w.Event("change"));
+  assert.equal(form.classList.contains("is-washington"), true);
+  assert.equal(form.classList.contains("is-marshall"), false);
+
+  find("category").value = "超市";
+  find("category").dispatchEvent(new w.Event("change"));
+  assert.equal(form.classList.contains("is-washington"), false);
+  find("note").value = "華盛頓紀念品";
+  find("note").dispatchEvent(new w.Event("input"));
+  assert.equal(form.classList.contains("is-washington"), true);
+
+  w.close();
+});

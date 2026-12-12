@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261212-trip-card-2" />
+    <link rel="stylesheet" href="./styles.css?v=20261212-washington-blue-1" />
   </head>
   <body class="view-mode">
     <section class="auth-panel panel" id="authGate" aria-labelledby="loginTitle">
@@ -201,6 +201,31 @@
           </div>
         </section>
 
+        <section class="expense-scope-summary" id="expenseScopeSummary" aria-labelledby="expenseScopeTitle" hidden>
+          <div class="expense-scope-header">
+            <div>
+              <p class="expense-scope-title" id="expenseScopeTitle">一般花費 vs 華盛頓旅遊</p>
+              <small class="expense-scope-subtitle" id="expenseScopeSubtitle"></small>
+            </div>
+            <div class="expense-scope-track" aria-hidden="true">
+              <span class="expense-scope-fill general" id="generalExpenseRatioBar"></span>
+              <span class="expense-scope-fill travel" id="travelExpenseRatioBar"></span>
+            </div>
+          </div>
+          <div class="expense-scope-cards">
+            <button class="expense-scope-card general" id="generalScopeCard" type="button" data-scope="general">
+              <span class="scope-card-label"><span class="channel-dot general-expense"></span>一般花費</span>
+              <strong id="generalExpenseTotal">$0</strong>
+              <small id="generalExpenseMeta">約 NT$0 · 0 筆 (0%)</small>
+            </button>
+            <button class="expense-scope-card travel" id="travelScopeCard" type="button" data-scope="travel">
+              <span class="scope-card-label"><span class="channel-dot washington-travel"></span>華盛頓旅遊</span>
+              <strong id="travelExpenseTotal">$0</strong>
+              <small id="travelExpenseMeta">約 NT$0 · 0 筆 (0%)</small>
+            </button>
+          </div>
+        </section>
+
         <section class="content-grid" aria-label="記帳與分析">
           <form class="panel entry-panel edit-only" id="transactionForm" hidden>
             <div class="panel-heading">
@@ -296,7 +321,8 @@
                 <h3>收支走勢對比</h3>
                 <div class="trend-legend">
                   <span class="legend-item"><span class="legend-dot income"></span>收入</span>
-                  <span class="legend-item"><span class="legend-dot expense"></span>支出</span>
+                  <span class="legend-item"><span class="legend-dot expense"></span>一般支出</span>
+                  <span class="legend-item" id="trendTravelLegend" hidden><span class="legend-dot travel"></span>華盛頓旅遊</span>
                 </div>
               </div>
               <div id="monthlyTrendChart" class="trend-chart" aria-label="收支走勢圖"></div>
@@ -346,6 +372,11 @@
                 placeholder="搜尋日期、店家、分類、付款方式或說明..."
                 aria-label="搜尋交易"
               />
+            </div>
+            <div class="scope-pills" id="scopePills" aria-label="消費屬性篩選" hidden>
+              <button class="pill-btn scope-pill active" type="button" data-scope="">全部消費</button>
+              <button class="pill-btn scope-pill general" type="button" data-scope="general">一般花費</button>
+              <button class="pill-btn scope-pill travel" type="button" data-scope="travel">華盛頓旅遊</button>
             </div>
             <div class="filter-pills" id="categoryPills" aria-label="分類快捷篩選">
               <button class="pill-btn active" type="button" data-category="">全部</button>
@@ -418,6 +449,6 @@
     <script src="./vendor/supabase.js"></script>
     <script src="./vendor/native.js"></script>
     <script src="./cloud.js"></script>
-    <script src="./app.js?v=20261212-trip-card-2"></script>
+    <script src="./app.js?v=20261212-washington-blue-1"></script>
   </body>
 </html>
